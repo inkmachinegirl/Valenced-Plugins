@@ -1,0 +1,20 @@
+{
+	"format": 1,
+	"id": "dev.ketsuyumi.ignored-list",
+	"name": "Ignored List+",
+	"description": "Settings › Content & Social › Ignored, with a search bar, newest ignored first (or oldest / A–Z), and buttons to jump to the top or bottom.",
+	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+	"icon": "EyeSlashIcon",
+	"version": "1.0.0",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}

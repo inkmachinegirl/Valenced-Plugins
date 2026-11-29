@@ -29,6 +29,7 @@ Add this in Settings > Plugins > Advanced > Repository URL:
 • **Keep Commands Open** `1.0.0`: app command screens (like /wa) stay open after Send, ready to send again
 • **Launch Pad Reduced Motion** `1.0.1`: Launch Pad opens and closes without animations, the rest of Discord keeps them
 • **Ignore Apps** `1.0.4`: hide messages from bots Discord won't let you block, like MEE6
+• **Ignored List+** `1.0.0`: the Ignored page with a search bar, newest ignored first (or oldest / A–Z), and jump to top / bottom buttons
 • **Ignore by Role** `1.1.0`: type a server and a role, then pick who with that role to ignore
 • **Jump to Last Active** `1.0.1`: long-press a message to jump to that person's (or your) last message here or in the server
 • **Meow Picker** `1.5.0`: a cat button with a picker full of meows and cat kaomoji
