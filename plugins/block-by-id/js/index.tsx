@@ -9,7 +9,7 @@ import {
 	lookupModuleWithImportedPath,
 } from '@valenced/discord/utils/modules/finders'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Image, Linking, Pressable, ScrollView } from 'react-native'
+import { ActivityIndicator, DeviceEventEmitter, Image, Pressable, ScrollView } from 'react-native'
 import {
 	blockUser,
 	currentUserId,
@@ -155,9 +155,11 @@ function useUserInfo(id: string | null) {
 /**
  * Discord's own profile sheet for a user (the one a tap on someone's picture in chat opens).
  * Discord loads it the first time a profile is opened, and a plugin can only reach it after that
- * (an imported-path lookup sees loaded modules only), so until then the profile is opened with
- * Discord's own link for it, discord://-/users/<id>, which Discord itself handles (not a browser).
- * A wait started with the plugin picks the sheet up as soon as Discord loads it.
+ * (an imported-path lookup sees loaded modules only). Until then, the profile link
+ * (https://discord.com/users/<id>) is handed straight to Discord's own deep-link handler, the
+ * listener for links Android opens Discord with ("url" events), without going through Android, so
+ * no browser is involved. (Linking.openURL with discord://-/users/ was refused on 1.3.4.) A wait
+ * started with the plugin picks the sheet up as soon as Discord loads it.
  */
 const PROFILE_SHEET = 'modules/user_profile/native/showUserProfileActionSheet.tsx'
 let profileSheet: ((options: { userId: string }) => void) | undefined
@@ -176,10 +178,17 @@ function openProfile(userId: string) {
 			return void show({ userId })
 		} catch {}
 	}
-	Linking.openURL(`discord://-/users/${userId}`).catch(() =>
-		toast("Couldn't open the profile", 'critical'),
-	)
+	try {
+		DeviceEventEmitter.emit('url', { url: `https://discord.com/users/${userId}` })
+		if (!hinted) {
+			hinted = true
+			toast('If no profile opens, open anyone\'s profile in chat once, then try again', 'default')
+		}
+	} catch {
+		toast("Couldn't open the profile", 'critical')
+	}
 }
+let hinted = false
 
 /** A profile picture; with [userId], tapping it opens their profile. */
 function Avatar({ url, size, userId }: { url?: string; size: number; userId?: string }) {

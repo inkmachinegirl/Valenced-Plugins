@@ -7,7 +7,7 @@ Add this in Settings > Plugins > Advanced > Repository URL:
 • **AO3 Reader** `1.0.0`: read AO3 links in a clean reader with themes, text size and a library
 • **Auto Collapse** `1.2.0`: collapse categories with nothing new when you open a server
 • **Better DMs** `1.4.0`: colours, labels, emoji and pins for DMs, tabs (with a Groups tab), unread and mutual-server hints, a name banner, a send check for careful chats and private nicknames
-• **Block by ID** `1.3.4`: block anyone by pasting their user ID, even with no shared server or DM; tap a picture to open their profile
+• **Block by ID** `1.3.5`: block anyone by pasting their user ID, even with no shared server or DM; tap a picture to open their profile
 • **Bulk Mute** `1.0.0`: select channels and mute or unmute them all at once
 • **Compact Status** `1.0.1`: a smaller status sheet, the statuses as one row of icons
 • **Default Typing Indicator** `1.0.0`: everyone's typing indicator as Discord's plain dots, no wiggling custom emoji

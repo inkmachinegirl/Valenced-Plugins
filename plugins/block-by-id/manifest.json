@@ -5,7 +5,7 @@
 	"description": "Block any Discord user by pasting their user ID, even if you share no server or DM with them.",
 	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
 	"icon": "DenyIcon",
-	"version": "1.3.4",
+	"version": "1.3.5",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
