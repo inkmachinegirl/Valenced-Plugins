@@ -4,9 +4,12 @@ import {
 } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
 import { onFluxEventDispatched } from '@valenced/discord/flux'
-import { lookupModuleWithImportedPath } from '@valenced/discord/utils/modules/finders'
+import {
+	getModuleWithImportedPath,
+	lookupModuleWithImportedPath,
+} from '@valenced/discord/utils/modules/finders'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Image, Pressable, ScrollView } from 'react-native'
+import { ActivityIndicator, Image, Linking, Pressable, ScrollView } from 'react-native'
 import {
 	blockUser,
 	currentUserId,
@@ -149,16 +152,33 @@ function useUserInfo(id: string | null) {
 	return id && info?.id === id ? info.user : undefined
 }
 
-/** Discord's own profile sheet for a user (the one a tap on someone's picture in chat opens). */
+/**
+ * Discord's own profile sheet for a user (the one a tap on someone's picture in chat opens).
+ * Discord loads it the first time a profile is opened, and a plugin can only reach it after that
+ * (an imported-path lookup sees loaded modules only), so until then the profile is opened with
+ * Discord's own link for it, discord://-/users/<id>, which Discord itself handles (not a browser).
+ * A wait started with the plugin picks the sheet up as soon as Discord loads it.
+ */
 const PROFILE_SHEET = 'modules/user_profile/native/showUserProfileActionSheet.tsx'
-function openProfile(userId: string) {
+let profileSheet: ((options: { userId: string }) => void) | undefined
+function sheetNow() {
+	if (profileSheet) return profileSheet
 	try {
 		const show = lookupModuleWithImportedPath<any>(PROFILE_SHEET)?.[0]?.default
-		if (typeof show === 'function') show({ userId })
-		else toast("Couldn't open the profile here", 'critical')
-	} catch {
-		toast("Couldn't open the profile", 'critical')
+		if (typeof show === 'function') profileSheet = show
+	} catch {}
+	return profileSheet
+}
+function openProfile(userId: string) {
+	const show = sheetNow()
+	if (show) {
+		try {
+			return void show({ userId })
+		} catch {}
 	}
+	Linking.openURL(`discord://-/users/${userId}`).catch(() =>
+		toast("Couldn't open the profile", 'critical'),
+	)
 }
 
 /** A profile picture; with [userId], tapping it opens their profile. */
@@ -546,6 +566,13 @@ export default plugin<{ jsonStorage: Settings }>({
 		stopped = false
 		api.logger.log('Block by ID started')
 		api.cleanup(
+			// Discord's profile sheet, as soon as Discord loads it (see openProfile).
+			getModuleWithImportedPath<any>(PROFILE_SHEET, mod => {
+				if (typeof mod?.default === 'function') profileSheet = mod.default
+			}),
+			() => {
+				profileSheet = undefined
+			},
 			// Fires when an account connects: app start, reconnects, account switches.
 			onFluxEventDispatched('CONNECTION_OPEN', payload => {
 				schedule(api, 4000)
