@@ -6,7 +6,9 @@ Add this in Settings > Plugins > Advanced > Repository URL:
 **Plugins**
 • **AO3 Reader** `1.0.0`: read AO3 links in a clean reader with themes, text size and a library
 • **Auto Collapse** `1.2.0`: collapse categories with nothing new when you open a server
+• **Better Blocked** `1.0.0`: the Blocked page with a search bar, newest blocked first (or oldest / A–Z), and jump to top / bottom buttons
 • **Better DMs** `1.4.0`: colours, labels, emoji and pins for DMs, tabs (with a Groups tab), unread and mutual-server hints, a name banner, a send check for careful chats and private nicknames
+• **Better Ignored** `1.0.1`: the Ignored page with a search bar, newest ignored first (or oldest / A–Z), and jump to top / bottom buttons
 • **Block by ID** `1.3.5`: block anyone by pasting their user ID, even with no shared server or DM; tap a picture to open their profile
 • **Bulk Mute** `1.0.0`: select channels and mute or unmute them all at once
 • **Compact Status** `1.0.1`: a smaller status sheet, the statuses as one row of icons
@@ -29,7 +31,6 @@ Add this in Settings > Plugins > Advanced > Repository URL:
 • **Keep Commands Open** `1.0.0`: app command screens (like /wa) stay open after Send, ready to send again
 • **Launch Pad Reduced Motion** `1.0.1`: Launch Pad opens and closes without animations, the rest of Discord keeps them
 • **Ignore Apps** `1.0.4`: hide messages from bots Discord won't let you block, like MEE6
-• **Ignored List+** `1.0.0`: the Ignored page with a search bar, newest ignored first (or oldest / A–Z), and jump to top / bottom buttons
 • **Ignore by Role** `1.1.0`: type a server and a role, then pick who with that role to ignore
 • **Jump to Last Active** `1.0.1`: long-press a message to jump to that person's (or your) last message here or in the server
 • **Meow Picker** `1.5.0`: a cat button with a picker full of meows and cat kaomoji

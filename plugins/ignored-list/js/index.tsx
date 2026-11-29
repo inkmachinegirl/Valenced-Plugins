@@ -16,7 +16,7 @@ import {
 } from './relationships'
 
 /**
- * Ignored List+: Discord's Ignored page (Settings › Content & Social › Ignored) with a search
+ * Better Ignored: Discord's Ignored page (Settings › Content & Social › Ignored) with a search
  * bar, sorting (newest ignored first by default) and jump-to-top / bottom buttons.
  *
  * The page's module isn't known by path ahead of time, so modules are watched as Discord loads
