@@ -1401,6 +1401,30 @@
         }
       }
     },
+    "dev.ketsuyumi.ignored-list": {
+      "name": "Ignored List+",
+      "description": "Settings › Content & Social › Ignored, with a search bar, newest ignored first (or oldest / A–Z), and buttons to jump to the top or bottom.",
+      "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+      "icon": "EyeSlashIcon",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.ignored-list@1.0.0.zip",
+          "sha256": "00bf498dcd57162ee0960cf6a15e2230e874cc57dd892c0f168787a5903a25e6",
+          "size": 4086,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
     "dev.ketsuyumi.keep-commands-open": {
       "name": "Keep Commands Open",
       "description": "In an app command's screen (like Mudae's /wa), Send sends the command and stays on that screen, ready to send it again, instead of closing.",
