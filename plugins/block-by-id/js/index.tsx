@@ -4,6 +4,7 @@ import {
 } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
 import { onFluxEventDispatched } from '@valenced/discord/flux'
+import { lookupModuleWithImportedPath } from '@valenced/discord/utils/modules/finders'
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, Image, Pressable, ScrollView } from 'react-native'
 import {
@@ -148,13 +149,37 @@ function useUserInfo(id: string | null) {
 	return id && info?.id === id ? info.user : undefined
 }
 
-function Avatar({ url, size }: { url?: string; size: number }) {
+/** Discord's own profile sheet for a user (the one a tap on someone's picture in chat opens). */
+const PROFILE_SHEET = 'modules/user_profile/native/showUserProfileActionSheet.tsx'
+function openProfile(userId: string) {
+	try {
+		const show = lookupModuleWithImportedPath<any>(PROFILE_SHEET)?.[0]?.default
+		if (typeof show === 'function') show({ userId })
+		else toast("Couldn't open the profile here", 'critical')
+	} catch {
+		toast("Couldn't open the profile", 'critical')
+	}
+}
+
+/** A profile picture; with [userId], tapping it opens their profile. */
+function Avatar({ url, size, userId }: { url?: string; size: number; userId?: string }) {
 	if (!url) return null
-	return (
+	const image = (
 		<Image
 			source={{ uri: url }}
 			style={{ width: size, height: size, borderRadius: size / 2 }}
 		/>
+	)
+	if (!userId) return image
+	return (
+		<Pressable
+			onPress={() => openProfile(userId)}
+			hitSlop={6}
+			accessibilityRole="button"
+			accessibilityLabel="Open profile"
+		>
+			{image}
+		</Pressable>
 	)
 }
 
@@ -243,7 +268,7 @@ function UserPreview({ user }: { user: UserInfo | null | undefined }) {
 	return (
 		<Card>
 			<Stack direction="horizontal" spacing={12} align="center">
-				{user ? <Avatar url={user.avatarUrl} size={48} /> : null}
+				{user ? <Avatar url={user.avatarUrl} size={48} userId={user.id} /> : null}
 				<Stack spacing={2} style={{ flex: 1 }}>
 					<Text variant="text-md/semibold">
 						{user === undefined
@@ -349,7 +374,7 @@ function BlockedRow({ api, entry }: { api: Api; entry: BlockedEntry }) {
 		<TableRow
 			label={name}
 			subLabel={`${user ? `@${user.username} · ` : ''}${entry.id} · ${new Date(entry.blockedAt).toLocaleDateString()}`}
-			icon={<Avatar url={user?.avatarUrl ?? entry.avatarUrl} size={40} />}
+			icon={<Avatar url={user?.avatarUrl ?? entry.avatarUrl} size={40} userId={entry.id} />}
 			trailing={
 				blocked ? (
 					<Button
