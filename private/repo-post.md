@@ -41,6 +41,7 @@ Add this in Settings > Plugins > Advanced > Repository URL:
 • **Profile Widgets** `1.2.2`: edit your game widgets right on your profile, with comments and tags
 • **Quick Access** `1.4.4`: reload, Friends, Plugins and Performance Monitor buttons on the YouBar, each with its own switch
 • **Quick Folders** `1.2.0`: long-press a server to move it to a folder, no dragging
+• **Remove Activity** `1.0.0`: remove games, songs and shows from your profile's Recent activity, like Clear Game History on PC
 • **Shop Browser** `1.13.1`: the Shop like on desktop, with Browse, sorting and filters
 • **Smaller Media** `1.2.2`: make images, GIFs and videos in chat 30-50% smaller, still full size when tapped
 • **Sort Friends** `1.0.0`: your friends list by the date you became friends, newest or oldest first

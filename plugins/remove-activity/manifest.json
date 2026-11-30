@@ -1,0 +1,20 @@
+{
+	"format": 1,
+	"id": "dev.ketsuyumi.remove-activity",
+	"name": "Remove Activity",
+	"description": "Remove entries from your profile's Recent activity, like PC's Clear Game History: games, songs and watched shows, one by one or all at once.",
+	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+	"icon": "TrashIcon",
+	"version": "1.0.0",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}
