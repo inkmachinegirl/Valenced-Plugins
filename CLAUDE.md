@@ -40,6 +40,7 @@ Private plugins (folder → name):
 | `read-all` | Read All Servers+ | |
 | `skip-confirmations` | Skip Confirmations | |
 | `staff-tags` | Staff Tags+ | |
+| `remove-activity` | Remove Activity (test) | Test build: lists the Discord code behind profile Recent activity / PC's Clear Game History (calls nothing), to build long-press → Remove from profile |
 
 ## Moving a plugin from public to private
 

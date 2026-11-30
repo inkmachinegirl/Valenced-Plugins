@@ -1,0 +1,20 @@
+{
+	"format": 1,
+	"id": "dev.ketsuyumi.remove-activity",
+	"name": "Remove Activity (test)",
+	"description": "Test build: finds how Discord removes an entry from your profile's Recent activity (PC's Clear Game History), so it can be added to the app. Open your profile's Activity tab, then this plugin's settings, and copy the list.",
+	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+	"icon": "TrashIcon",
+	"version": "0.1.0",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}
