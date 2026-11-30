@@ -2,10 +2,13 @@ import { ToastActionCreators } from '@valenced/discord/actions'
 import { onModuleFinishedImporting } from '@valenced/discord/utils/modules/metro/subscriptions'
 import { Design } from '@valenced/discord/design'
 import { Stores } from '@valenced/discord/flux'
-import { lookupModuleWithImportedPath } from '@valenced/discord/utils/modules/finders'
+import {
+	getModuleWithImportedPath,
+	lookupModuleWithImportedPath,
+} from '@valenced/discord/utils/modules/finders'
 import { instead } from '@valenced/patcher'
 import { createElement, useEffect, useMemo, useRef, useState } from 'react'
-import { FlatList, Image, Pressable, Text as RNText, View } from 'react-native'
+import { DeviceEventEmitter, FlatList, Image, Pressable, Text as RNText, View } from 'react-native'
 import {
 	errorMessage,
 	fetchUserInfo,
@@ -89,6 +92,35 @@ function toast(text: string, critical = false) {
 	try {
 		ToastActionCreators.open('better-blocked', { text, variant: critical ? 'critical' : 'success' } as any)
 	} catch {}
+}
+
+/**
+ * Opens someone's profile: Discord's own profile sheet once Discord has loaded it (the first
+ * profile opened in chat; a plugin can only reach loaded modules), and until then the profile link
+ * handed straight to Discord's deep-link handler (as in Block by ID 1.3.5).
+ */
+const PROFILE_SHEET = 'modules/user_profile/native/showUserProfileActionSheet.tsx'
+let profileSheet: ((options: { userId: string }) => void) | undefined
+let hinted = false
+function openProfile(userId: string) {
+	if (!profileSheet)
+		try {
+			const show = lookupModuleWithImportedPath<any>(PROFILE_SHEET)?.[0]?.default
+			if (typeof show === 'function') profileSheet = show
+		} catch {}
+	if (profileSheet)
+		try {
+			return void profileSheet({ userId })
+		} catch {}
+	try {
+		DeviceEventEmitter.emit('url', { url: `https://discord.com/users/${userId}` })
+		if (!hinted) {
+			hinted = true
+			toast("If no profile opens, open anyone's profile in chat once, then try again")
+		}
+	} catch {
+		toast("Couldn't open the profile", true)
+	}
 }
 
 function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
@@ -210,6 +242,13 @@ export function BlockedList() {
 					const name = item.user?.name ?? item.id
 					return (
 						<View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, gap: 12 }}>
+							{/* Picture and name open their profile. */}
+							<Pressable
+								onPress={() => openProfile(item.id)}
+								accessibilityRole="button"
+								accessibilityLabel={`Open ${name}'s profile`}
+								style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}
+							>
 							{item.user?.avatarUrl ? (
 								<Image source={{ uri: item.user.avatarUrl }} style={{ width: 40, height: 40, borderRadius: 20 }} />
 							) : (
@@ -224,6 +263,7 @@ export function BlockedList() {
 									{item.since ? `Blocked ${new Date(item.since).toLocaleDateString()}` : item.id}
 								</Text>
 							</View>
+							</Pressable>
 							{Button ? (
 								<Button
 									text="Unblock"
@@ -313,6 +353,14 @@ export default plugin<{ jsonStorage: Settings }>({
 		storage = jsonStorage
 		cleanupFn = undo => cleanup(undo)
 		// Each module as Discord loads it.
+		cleanup(
+			getModuleWithImportedPath<any>(PROFILE_SHEET, mod => {
+				if (typeof mod?.default === 'function') profileSheet = mod.default
+			}),
+			() => {
+				profileSheet = undefined
+			},
+		)
 		cleanup(
 			onModuleFinishedImporting((_id: unknown, path: string) => {
 				try {

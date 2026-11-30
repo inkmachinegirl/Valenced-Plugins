@@ -6,9 +6,9 @@ Add this in Settings > Plugins > Advanced > Repository URL:
 **Plugins**
 • **AO3 Reader** `1.0.0`: read AO3 links in a clean reader with themes, text size and a library
 • **Auto Collapse** `1.2.0`: collapse categories with nothing new when you open a server
-• **Better Blocked** `1.0.0`: the Blocked page with a search bar, newest blocked first (or oldest / A–Z), and jump to top / bottom buttons
+• **Better Blocked** `1.0.1`: the Blocked page with a search bar, newest blocked first (or oldest / A–Z), jump to top / bottom buttons, tap a picture for their profile
 • **Better DMs** `1.4.0`: colours, labels, emoji and pins for DMs, tabs (with a Groups tab), unread and mutual-server hints, a name banner, a send check for careful chats and private nicknames
-• **Better Ignored** `1.0.1`: the Ignored page with a search bar, newest ignored first (or oldest / A–Z), and jump to top / bottom buttons
+• **Better Ignored** `1.0.2`: the Ignored page with a search bar, newest ignored first (or oldest / A–Z), jump to top / bottom buttons, tap a picture for their profile
 • **Block by ID** `1.3.5`: block anyone by pasting their user ID, even with no shared server or DM; tap a picture to open their profile
 • **Bulk Mute** `1.0.0`: select channels and mute or unmute them all at once
 • **Compact Status** `1.0.1`: a smaller status sheet, the statuses as one row of icons
