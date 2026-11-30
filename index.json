@@ -2151,6 +2151,30 @@
         }
       }
     },
+    "dev.ketsuyumi.remove-activity": {
+      "name": "Remove Activity",
+      "description": "Remove entries from your profile's Recent activity, like PC's Clear Game History: games, songs and watched shows, one by one or all at once.",
+      "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+      "icon": "TrashIcon",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.remove-activity@1.0.0.zip",
+          "sha256": "8082f0f9648248051c7b1ac3e59027e15ff05473d0ef61800a8b4e1187fa69bb",
+          "size": 2698,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
     "dev.ketsuyumi.shop-browser": {
       "name": "Shop Browser",
       "description": "The Discord Shop like on desktop: a Featured | Browse switch in the Shop with Browse sections, Sort by, and a filter panel (item type, Orbs eligible, collabs, owned, colour, theme). Nameplates show as long bars, effects and frames big.",
