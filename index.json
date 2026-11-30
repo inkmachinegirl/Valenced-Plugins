@@ -83,13 +83,26 @@
       "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
       "icon": "DenyIcon",
       "channels": {
-        "latest": "1.0.0"
+        "latest": "1.0.1"
       },
       "versions": {
         "1.0.0": {
           "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.better-blocked@1.0.0.zip",
           "sha256": "71506c97f60ebf7b3043704d4fe511d32559c37f38e984e28a27c7dafa83ccaf",
           "size": 4076,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.0.1": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.better-blocked@1.0.1.zip",
+          "sha256": "6e97f66d771d135b696dd89cd3c1740fa4d215f7319cbb895f4d37dfd2321593",
+          "size": 4331,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
@@ -1431,7 +1444,7 @@
       "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
       "icon": "EyeSlashIcon",
       "channels": {
-        "latest": "1.0.1"
+        "latest": "1.0.2"
       },
       "versions": {
         "1.0.0": {
@@ -1451,6 +1464,19 @@
           "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.ignored-list@1.0.1.zip",
           "sha256": "f149f193ad04d5a9a84cdef314cddb9aea8b0de8c310067bc1aafb274124c013",
           "size": 4085,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.0.2": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.ignored-list@1.0.2.zip",
+          "sha256": "c5d09b784f4abcc3bcc36e40388f07092c1950e3de5415e267f9542ad5b18685",
+          "size": 4343,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
