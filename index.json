@@ -1541,33 +1541,6 @@
         }
       }
     },
-    "dev.ketsuyumi.keep-picker-open": {
-      "name": "Keep Picker Open",
-      "description": "The emoji, GIF and sticker picker stays open after you send a sticker or GIF (or pick an emoji), so you can send several in a row without reopening it.",
-      "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
-      "contributors": [
-        "bleelblep (keep the GIF picker open, from UI Tweaks, GPL-3.0)"
-      ],
-      "icon": "StickerIcon",
-      "channels": {
-        "latest": "1.0.0"
-      },
-      "versions": {
-        "1.0.0": {
-          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.keep-picker-open@1.0.0.zip",
-          "sha256": "6674f96a96ef552d768c25f4c58e8221e36baee6cd8bd8b1ad9e2dc3bb524cfa",
-          "size": 2513,
-          "dependencies": {
-            "valenced.api": {
-              "version": ">=1 <2"
-            },
-            "discord": {
-              "version": "*"
-            }
-          }
-        }
-      }
-    },
     "dev.ketsuyumi.last-active": {
       "name": "Jump to Last Active",
       "description": "Long-press a message to jump to that person's last message here or anywhere in the server, or to your own last message here. It finds the message with Discord's search and jumps to it, highlighted.",
