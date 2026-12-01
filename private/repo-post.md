@@ -21,6 +21,7 @@ Add this in Settings > Plugins > Advanced > Repository URL:
 • **Folder Mute** `1.0.0`: hold a folder to mute or unmute every server in it, for a set time or until you turn it back on
 • **Forum Grid** `1.1.3`: forum posts as a grid with images, filters and more sorting
 • **Friends Export** `1.0.0`: export your friends list as text, CSV or JSON with `/friendslist`, copy it or save it to a file
+• **Friends Status Logger** `1.0.0`: a log of your friends going online/idle/DND/offline (and on which device), custom status changes, and games/Spotify starting and stopping, with search and filters
 • **Hide Blocked Typing** `1.0.0`: never see blocked or ignored people typing
 • **Hide DMs** `1.0.4`: hide chosen DMs and group DMs, or all of them, without leaving them
 • **Hide Empty Days** `1.1.0`: remove date lines for days with nothing to show

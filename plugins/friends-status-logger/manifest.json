@@ -1,0 +1,20 @@
+{
+	"format": 1,
+	"id": "dev.ketsuyumi.friends-status-logger",
+	"name": "Friends Status Logger",
+	"description": "A log of your friends' status changes: online, idle, do not disturb and offline (with the device), custom statuses, and games, Spotify and streams starting and stopping. Search it, filter it, and get a pop-up if you like.",
+	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+	"icon": "ClockIcon",
+	"version": "1.0.0",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}
