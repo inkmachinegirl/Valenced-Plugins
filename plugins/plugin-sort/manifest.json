@@ -5,7 +5,7 @@
 	"description": "More sorts and filters in Settings › Plugins: by repository (and a filter per repo), recently updated, installed, configured or toggled, waiting for restart, has update, resource use; pin plugins to the top; and author and version on every plugin card.",
 	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
 	"icon": "FiltersHorizontalIcon",
-	"version": "1.2.0",
+	"version": "1.2.1",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"

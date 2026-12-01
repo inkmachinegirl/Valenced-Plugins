@@ -16,7 +16,8 @@ import {
 import * as repositories from '@valenced/plugins/_/repositories'
 import { pluginStorageDirFor } from '@valenced/plugins/constants'
 import { formatVersion, getPluginContributorName } from '@valenced/plugins/utils'
-import * as JSXRuntime from 'react/jsx-runtime'
+import { ReactJSXRuntime } from '@valenced/react'
+import { beforeJSX } from '@valenced/react/jsx-runtime'
 import { useState } from 'react'
 import { ScrollView, View } from 'react-native'
 
@@ -44,11 +45,13 @@ import { ScrollView, View } from 'react-native'
  * 1.2.0: "by author • version" on every plugin card (Browse Plugins and Settings › Plugins), and a
  * filter per repository in Settings › Plugins. Valenced's PluginCard renders
  * <PluginInfo {...props} aligned />, and PluginInfo already draws "by {author} • {version}" when
- * given them; the cards just don't pass them. PluginCard isn't reachable by plugins, so the JSX
- * runtime's jsx() is wrapped (the shared one: Valenced builds call ReactJSXRuntime.jsx at call time)
- * and an element with props.aligned === true and props.info gets the author and version added:
- * from the repo listing on Browse cards (info is the listing), from the installed plugin's
- * manifest (found by name) on installed ones. Two property reads per element otherwise.
+ * given them; the cards just don't pass them. PluginCard and PluginInfo aren't reachable by
+ * plugins, but the card's frame is Discord's Design.Card: with Valenced's beforeJSX hook on Card,
+ * a Card whose child (the Pressable / View) holds an element with props.aligned === true and
+ * props.info is a plugin card, and that element is made again with the author and version: from
+ * the repo listing on Browse cards (info is the listing), from the installed plugin's manifest
+ * (found by name) on installed ones. (1.2.0 wrapped jsx() itself, which Valenced's own screens
+ * don't go through.)
  */
 
 const SHEET = 'filter-and-sort-plugins'
@@ -329,31 +332,33 @@ function withDetails(props: any, jsx: (...a: any[]) => any) {
 	return extra ? { ...props, ...extra, author: extra.author ?? props.author } : props
 }
 
-/** Wraps jsx/jsxs so cards get their details; returns the undo. */
+/** Plugin cards (a Design.Card around a PluginInfo element) get their details; returns the undo. */
 function patchCards(): () => void {
-	const runtime: any = JSXRuntime
-	const undos: Array<() => void> = []
-	for (const key of ['jsx', 'jsxs']) {
-		const orig = runtime?.[key]
-		if (typeof orig !== 'function') continue
-		const wrapped = function (this: unknown, type: any, props: any, k?: any) {
-			if (props !== null && typeof props === 'object' && props.aligned === true && props.info !== undefined && saved.cards !== false) {
-				try {
-					props = withDetails(props, orig)
-				} catch {}
-			}
-			return orig.call(this, type, props, k)
-		}
-		try {
-			runtime[key] = wrapped
-			if (runtime[key] === wrapped) undos.push(() => {
-				if (runtime[key] === wrapped) runtime[key] = orig
-			})
-		} catch {}
+	const Card = (Design as any).Card
+	const jsx = (ReactJSXRuntime as any)?.jsx
+	if (!Card || typeof jsx !== 'function') {
+		cardsHooked = false
+		return () => {}
 	}
-	cardsHooked = undos.length > 0
+	const undo = beforeJSX(Card, (args: any) => {
+		try {
+			if (saved.cards === false) return args
+			const props = args[1]
+			const wrapper = props?.children
+			const inner = wrapper?.props?.children
+			if (!inner?.props || inner.props.aligned !== true || !inner.props.info) return args
+			const next = withDetails(inner.props, jsx)
+			if (next === inner.props) return args
+			const info = jsx(inner.type, next, inner.key ?? undefined)
+			const frame = jsx(wrapper.type, { ...wrapper.props, children: info }, wrapper.key ?? undefined)
+			return [args[0], { ...props, children: frame }, args[2]]
+		} catch {
+			return args
+		}
+	})
+	cardsHooked = true
 	return () => {
-		for (const u of undos) u()
+		undo()
 		cardsHooked = false
 	}
 }
