@@ -15,6 +15,8 @@ import {
 } from '@valenced/plugins/_'
 import * as repositories from '@valenced/plugins/_/repositories'
 import { pluginStorageDirFor } from '@valenced/plugins/constants'
+import { formatVersion, getPluginContributorName } from '@valenced/plugins/utils'
+import * as JSXRuntime from 'react/jsx-runtime'
 import { useState } from 'react'
 import { ScrollView, View } from 'react-native'
 
@@ -38,6 +40,15 @@ import { ScrollView, View } from 'react-native'
  * installs and updates from Valenced's install events (and versions it hadn't seen at start),
  * on/off from its state events, and settings changes from a fingerprint of each plugin's
  * storage.json, checked when the sheet opens and every few minutes.
+ *
+ * 1.2.0: "by author • version" on every plugin card (Browse Plugins and Settings › Plugins), and a
+ * filter per repository in Settings › Plugins. Valenced's PluginCard renders
+ * <PluginInfo {...props} aligned />, and PluginInfo already draws "by {author} • {version}" when
+ * given them; the cards just don't pass them. PluginCard isn't reachable by plugins, so the JSX
+ * runtime's jsx() is wrapped (the shared one: Valenced builds call ReactJSXRuntime.jsx at call time)
+ * and an element with props.aligned === true and props.info gets the author and version added:
+ * from the repo listing on Browse cards (info is the listing), from the installed plugin's
+ * manifest (found by name) on installed ones. Two property reads per element otherwise.
  */
 
 const SHEET = 'filter-and-sort-plugins'
@@ -74,6 +85,10 @@ interface Times {
 	toggled?: number
 }
 interface Saved {
+	/** "by author • version" on plugin cards. */
+	cards?: boolean
+	/** A "From <repo>" filter per repository in Settings › Plugins. */
+	repoFilters?: boolean
 	pins: string[]
 	times: Record<string, Times>
 	/** Last seen version, on/off state and settings fingerprint of each plugin. */
@@ -81,7 +96,7 @@ interface Saved {
 	on: Record<string, boolean>
 	hashes: Record<string, number>
 }
-const EMPTY: Saved = { pins: [], times: {}, versions: {}, on: {}, hashes: {} }
+const EMPTY: Saved = { cards: true, repoFilters: true, pins: [], times: {}, versions: {}, on: {}, hashes: {} }
 let storage: any
 let saved: Saved = { ...EMPTY }
 let saveTimer: ReturnType<typeof setTimeout> | undefined
@@ -231,7 +246,123 @@ function checkPlugins(first: boolean) {
 	save()
 }
 
+/** "From <repo>" filters for the repositories your installed plugins come from. */
+function addRepoFilters(filters: any) {
+	if (!filters || typeof filters !== 'object') return
+	const globe = icon('GlobeEarthIcon', 'GlobeIcon', 'LinkIcon', 'IdIcon')
+	if (globe === undefined) return
+	const counts = new Map<string, number>()
+	for (const p of pList.values()) counts.set(repoOf(p), (counts.get(repoOf(p)) ?? 0) + 1)
+	for (const key of Object.keys(filters)) if (key.startsWith('From ') && (filters[key] as any)?.[REPO_FILTER]) delete filters[key]
+	if (saved.repoFilters === false) return
+	for (const [repo, n] of [...counts].sort((a, b) => a[0].localeCompare(b[0]))) {
+		filters[`From ${repo}`] = {
+			icon: globe,
+			desc: `${n} installed plugin${n === 1 ? '' : 's'} from ${repo}.`,
+			filter: (p: any) => repoOf(p) === repo,
+			[REPO_FILTER]: true,
+		}
+	}
+}
+const REPO_FILTER = Symbol.for('dev.ketsuyumi.plugin-sort.repo-filter')
+
+// ---- "by author • version" on plugin cards ----
+
+const cardCache = new WeakMap<object, any>()
+let byPluginName: Map<string, any> | undefined
+let byPluginNameSize = -1
+function installedNamed(name: string) {
+	if (!byPluginName || byPluginNameSize !== pList.size) {
+		byPluginName = new Map()
+		for (const p of pList.values()) if (p?.manifest?.name) byPluginName.set(p.manifest.name, p)
+		byPluginNameSize = pList.size
+	}
+	return byPluginName.get(name)
+}
+function namesOf(author: unknown, contributors: unknown): string {
+	const all = [author, ...(Array.isArray(contributors) ? contributors : [])]
+	const names = all
+		.map(a => {
+			if (typeof a === 'string') return getPluginContributorName(a)
+			if (a && typeof a === 'object') return String((a as any).name ?? '')
+			return ''
+		})
+		.filter(Boolean)
+	return [...new Set(names)].join(', ')
+}
+function versionText(v: unknown) {
+	if (v == null || v === '') return ''
+	try {
+		return `v${formatVersion(v as any)}`
+	} catch {
+		return `v${String(v)}`
+	}
+}
+
+/** PluginInfo's props with the author and version added (cached per info object). */
+function withDetails(props: any, jsx: (...a: any[]) => any) {
+	const info = props.info
+	if (!info || typeof info !== 'object' || props.author) return props
+	let extra = cardCache.get(info)
+	if (extra === undefined) {
+		let author = ''
+		let version = ''
+		if (typeof info.author === 'string') {
+			// A Browse card: info is the repo listing.
+			author = namesOf(info.author, info.contributors)
+			version = info.version ?? info.channels?.latest ?? info.order?.[0] ?? ''
+		} else if (typeof info.name === 'string') {
+			const p = installedNamed(info.name)
+			author = namesOf(p?.manifest?.author, p?.manifest?.contributors)
+			version = p?.manifest?.version ?? ''
+		}
+		const { Text } = Design as any
+		extra = author || version
+			? {
+					info: version && !info.size && !info.version ? { ...info, version: versionText(version) } : info,
+					author: author ? jsx(Text, { color: 'text-subtle', variant: 'heading-md/medium', children: author }) : undefined,
+				}
+			: null
+		cardCache.set(info, extra)
+		if (extra) cardsSeen++
+	}
+	return extra ? { ...props, ...extra, author: extra.author ?? props.author } : props
+}
+
+/** Wraps jsx/jsxs so cards get their details; returns the undo. */
+function patchCards(): () => void {
+	const runtime: any = JSXRuntime
+	const undos: Array<() => void> = []
+	for (const key of ['jsx', 'jsxs']) {
+		const orig = runtime?.[key]
+		if (typeof orig !== 'function') continue
+		const wrapped = function (this: unknown, type: any, props: any, k?: any) {
+			if (props !== null && typeof props === 'object' && props.aligned === true && props.info !== undefined && saved.cards !== false) {
+				try {
+					props = withDetails(props, orig)
+				} catch {}
+			}
+			return orig.call(this, type, props, k)
+		}
+		try {
+			runtime[key] = wrapped
+			if (runtime[key] === wrapped) undos.push(() => {
+				if (runtime[key] === wrapped) runtime[key] = orig
+			})
+		} catch {}
+	}
+	cardsHooked = undos.length > 0
+	return () => {
+		for (const u of undos) u()
+		cardsHooked = false
+	}
+}
+let cardsHooked = false
+/** Cards given details since start (shown in the settings). */
+let cardsSeen = 0
+
 function addChangeSorts(sorts: any, filters: any) {
+	addRepoFilters(filters)
 	if (sorts['Repository A–Z']) return
 	const recent = (what: keyof Times) => (a: any, b: any) => timeOf(b, what) - timeOf(a, what) || byName(a, b)
 	const first = (test: (p: any) => boolean) => (a: any, b: any) => Number(test(b)) - Number(test(a)) || byName(a, b)
@@ -379,6 +510,36 @@ function SettingsPage() {
 				stutters, Unused this session. Pinned plugins stay on top in every sort.
 			</Text>
 
+			<TableRowGroup title="Plugin cards">
+				<TableSwitchRow
+					label="Show author and version on cards"
+					subLabel={
+						!cardsHooked
+							? "Not available here: Valenced's cards couldn't be reached."
+							: `by author • v1.0.4 on every card in Browse Plugins and Settings › Plugins. ${
+									cardsSeen ? `${cardsSeen} cards updated so far.` : 'Open Browse Plugins or Settings › Plugins to see it.'
+								}`
+					}
+					value={saved.cards !== false}
+					onValueChange={(on: boolean) => {
+						saved.cards = on
+						save()
+						refresh(n => n + 1)
+					}}
+				/>
+				<TableSwitchRow
+					label="Filter by repository"
+					subLabel="A From <repo> filter for each repository in Settings › Plugins › Filter & Sort."
+					value={saved.repoFilters !== false}
+					onValueChange={(on: boolean) => {
+						saved.repoFilters = on
+						save()
+						refresh(n => n + 1)
+					}}
+				/>
+			</TableRowGroup>
+			<View style={{ height: 16 }} />
+
 			<TableRowGroup title={`Pinned (${pinned.length})`}>
 				{pinned.length ? (
 					pinned.map(p => (
@@ -489,6 +650,7 @@ export default plugin<{ jsonStorage: Saved }>({
 		emitter.on?.('stateUpdate', onState)
 
 		cleanup(
+			patchCards(),
 			before(ActionSheetActionCreators as any, 'openLazy', (args: any[]) => {
 				if (args?.[1] === SHEET) {
 					try {
