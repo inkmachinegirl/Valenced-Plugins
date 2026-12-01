@@ -1843,11 +1843,11 @@
     },
     "dev.ketsuyumi.plugin-sort": {
       "name": "Plugin Sort",
-      "description": "More sorts and filters in Settings › Plugins: by repository, recently updated, installed, configured or toggled, waiting for restart, has update, and by resource use; pin plugins to the top. Cost sorts use Performance Monitor's numbers.",
+      "description": "More sorts and filters in Settings › Plugins: by repository (and a filter per repo), recently updated, installed, configured or toggled, waiting for restart, has update, resource use; pin plugins to the top; and author and version on every plugin card.",
       "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
       "icon": "FiltersHorizontalIcon",
       "channels": {
-        "latest": "1.1.0"
+        "latest": "1.2.0"
       },
       "versions": {
         "1.0.0": {
@@ -1867,6 +1867,19 @@
           "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.plugin-sort@1.1.0.zip",
           "sha256": "5818b619ad8e6d2dda4c51fdb11a5c2a7589cf2acc840b70b0066fa52674bcf5",
           "size": 4571,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.2.0": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.plugin-sort@1.2.0.zip",
+          "sha256": "e0c3d875ab11151dcec43d57d3075776683245d99f22234bcc9836ac65589d28",
+          "size": 5812,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
