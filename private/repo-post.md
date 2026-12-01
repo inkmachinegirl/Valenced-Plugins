@@ -29,6 +29,7 @@ Add this in Settings > Plugins > Advanced > Repository URL:
 • **Hide Get Started** `1.0.0`: hide the Get Started progress bar from every server
 • **Hide Stream Previews** `1.0.1`: hide the floating call preview after leaving the call screen
 • **Keep Commands Open** `1.0.0`: app command screens (like /wa) stay open after Send, ready to send again
+• **Keep Picker Open** `1.0.0`: the emoji/GIF/sticker picker stays open after you send a sticker or GIF, so you can send several in a row
 • **Launch Pad Reduced Motion** `1.0.1`: Launch Pad opens and closes without animations, the rest of Discord keeps them
 • **Ignore Apps** `1.0.4`: hide messages from bots Discord won't let you block, like MEE6
 • **Ignore by Role** `1.1.0`: type a server and a role, then pick who with that role to ignore
