@@ -1,9 +1,6 @@
-import { Design } from '@valenced/discord/design'
 import { getModules } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
 import { after, before } from '@valenced/patcher'
-import { useState } from 'react'
-import { ScrollView } from 'react-native'
 import { findModule } from './find'
 
 /**
@@ -26,23 +23,21 @@ import { findModule } from './find'
  */
 
 type Kind = 'sticker' | 'gif' | 'emoji'
-type Settings = { sticker: boolean; gif: boolean; emoji: boolean }
-const DEFAULTS: Settings = { sticker: true, gif: true, emoji: true }
+export type PickerSettings = { sticker: boolean; gif: boolean; emoji: boolean }
 
 const REFS = 'modules/chat_input/native/useChatInputRefs.tsx'
-const WRAPPED = Symbol.for('dev.ketsuyumi.keep-picker-open.wrapped')
+const WRAPPED = Symbol.for('dev.ketsuyumi.keep-menus-open.picker')
 /** How long after a pick the close calls are skipped (ms). */
 const WINDOW = 1500
 
-let storage: any
 /** False once the plugin stops: chat boxes wrapped earlier then behave as Discord's own. */
 let active = false
-const settings = (): Settings => ({ ...DEFAULTS, ...(storage?.cache ?? {}) })
+let settings: () => PickerSettings = () => ({ sticker: true, gif: true, emoji: true })
 
 /** What a pick may still skip: one of each close call, until `until`. */
 let armed: { kind: Kind; until: number; dismiss: boolean; open: boolean } | undefined
 
-const diag = {
+export const pickerDiag = {
 	refs: 'Not loaded yet (open a chat)',
 	methods: [] as string[],
 	picks: [] as string[],
@@ -62,12 +57,12 @@ function kindOf(name: string): Kind | undefined {
 function arm(kind: Kind) {
 	if (!active) return
 	if (!settings()[kind]) {
-		diag.last = `${LABEL[kind]} sent: picker closed (off in settings)`
+		pickerDiag.last = `${LABEL[kind]} sent: picker closed (off in settings)`
 		armed = undefined
 		return
 	}
 	armed = { kind, until: Date.now() + WINDOW, dismiss: true, open: true }
-	diag.last = `${LABEL[kind]} sent: keeping the picker open`
+	pickerDiag.last = `${LABEL[kind]} sent: keeping the picker open`
 }
 
 /** Whether this close call should be skipped, and notes it. */
@@ -76,7 +71,7 @@ function skip(which: 'dismiss' | 'open'): boolean {
 	if (!active || !a || Date.now() > a.until || !a[which]) return false
 	a[which] = false
 	if (!a.dismiss && !a.open) armed = undefined
-	diag.last = `${LABEL[a.kind]} sent: kept the picker open (skipped ${
+	pickerDiag.last = `${LABEL[a.kind]} sent: kept the picker open (skipped ${
 		which === 'dismiss' ? 'dismissKeyboard' : 'openSystemKeyboard'
 	})`
 	return true
@@ -90,8 +85,8 @@ function wrap(input: any) {
 
 	const names: string[] = []
 	for (const key of Object.keys(input)) if (typeof input[key] === 'function') names.push(key)
-	diag.methods = names
-	diag.refs = 'Found'
+	pickerDiag.methods = names
+	pickerDiag.refs = 'Found'
 
 	const picks: string[] = []
 	for (const key of names) {
@@ -106,7 +101,7 @@ function wrap(input: any) {
 		}
 		picks.push(key)
 	}
-	diag.picks = picks
+	pickerDiag.picks = picks
 
 	if (typeof dismissKeyboard === 'function')
 		input.dismissKeyboard = function (this: unknown, ...args: unknown[]) {
@@ -133,110 +128,50 @@ function wrapRefs(refs: any) {
 		}, 0)
 }
 
-function SettingsPage() {
-	const { Stack, Text, TableRow, TableRowGroup, TableSwitchRow } = Design as any
-	const s: Settings = { ...DEFAULTS, ...(storage?.use?.() ?? {}) }
-	const set = (patch: Partial<Settings>) => storage?.set?.({ ...s, ...patch }, true)
-	const [, refresh] = useState(0)
-	return (
-		<ScrollView contentContainerStyle={{ padding: 16 }}>
-			<Stack spacing={24}>
-				<TableRowGroup title="Keep the picker open after">
-					<TableSwitchRow
-						label="Sending a sticker"
-						value={s.sticker}
-						onValueChange={(sticker: boolean) => set({ sticker })}
-					/>
-					<TableSwitchRow
-						label="Sending a GIF"
-						value={s.gif}
-						onValueChange={(gif: boolean) => set({ gif })}
-					/>
-					<TableSwitchRow
-						label="Picking an emoji"
-						subLabel="Discord usually keeps it open for emoji already; this covers builds that don't."
-						value={s.emoji}
-						onValueChange={(emoji: boolean) => set({ emoji })}
-					/>
-				</TableRowGroup>
 
-				<TableRowGroup title="Status (tap to refresh)">
-					<TableRow
-						label="Chat box"
-						subLabel={diag.refs}
-						onPress={() => refresh(n => n + 1)}
-					/>
-					<TableRow
-						label="Last send"
-						subLabel={diag.last}
-						onPress={() => refresh(n => n + 1)}
-					/>
-					<TableRow
-						label="Watched"
-						subLabel={
-							(diag.picks.length ? diag.picks.join(', ') : 'none yet') +
-							`\nsendStickers: ${diag.sendStickers}`
-						}
-						onPress={() => refresh(n => n + 1)}
-					/>
-					<TableRow
-						label="Chat box methods"
-						subLabel={diag.methods.length ? diag.methods.join(', ') : 'none yet'}
-						onPress={() => refresh(n => n + 1)}
-					/>
-				</TableRowGroup>
-				<Text variant="text-xs/medium" color="text-muted">
-					If the picker still closes, send a sticker, come back here and screenshot this page.
-				</Text>
-			</Stack>
-		</ScrollView>
+/** Starts keeping the picker open; [read] gives the current switches. */
+export function startPicker(
+	cleanup: (...fns: Array<() => unknown>) => unknown,
+	read: () => PickerSettings,
+) {
+	settings = read
+	active = true
+	cleanup(
+		findModule(REFS, [], (mod: any) => {
+			if (typeof mod?.default !== 'function') {
+				pickerDiag.refs = 'useChatInputRefs has an unknown shape'
+				return
+			}
+			pickerDiag.refs = 'Loaded (waiting for a chat box)'
+			cleanup(
+				after(mod, 'default', (refs: any) => {
+					try {
+						wrapRefs(refs)
+					} catch {}
+					return refs
+				}),
+			)
+		}),
 	)
+	// Stickers may be sent straight from the picker: count those as sticker picks too.
+	let stickersDone = false
+	cleanup(
+		getModules((withProps as any)('sendStickers', 'sendMessage'), (mod: any) => {
+			if (stickersDone || typeof mod?.sendStickers !== 'function') return
+			stickersDone = true
+			pickerDiag.sendStickers = 'Found'
+			cleanup(
+				before(mod, 'sendStickers', (args: any) => {
+					try {
+						arm('sticker')
+					} catch {}
+					return args
+				}),
+			)
+		}) as any,
+	)
+	cleanup(() => {
+		active = false
+		armed = undefined
+	})
 }
-
-export default plugin<{ jsonStorage: Settings }>({
-	jsonStorage: { load: true, default: DEFAULTS },
-	start({ cleanup, jsonStorage }) {
-		storage = jsonStorage
-		active = true
-		cleanup(
-			findModule(REFS, [], (mod: any) => {
-				if (typeof mod?.default !== 'function') {
-					diag.refs = 'useChatInputRefs has an unknown shape'
-					return
-				}
-				diag.refs = 'Loaded (waiting for a chat box)'
-				cleanup(
-					after(mod, 'default', (refs: any) => {
-						try {
-							wrapRefs(refs)
-						} catch {}
-						return refs
-					}),
-				)
-			}),
-		)
-		// Stickers may be sent straight from the picker: count those as sticker picks too.
-		let stickersDone = false
-		cleanup(
-			getModules((withProps as any)('sendStickers', 'sendMessage'), (mod: any) => {
-				if (stickersDone || typeof mod?.sendStickers !== 'function') return
-				stickersDone = true
-				diag.sendStickers = 'Found'
-				cleanup(
-					before(mod, 'sendStickers', (args: any) => {
-						try {
-							arm('sticker')
-						} catch {}
-						return args
-					}),
-				)
-			}) as any,
-		)
-		cleanup(() => {
-			active = false
-			armed = undefined
-			storage = undefined
-		})
-	},
-	SettingsComponent: SettingsPage,
-})

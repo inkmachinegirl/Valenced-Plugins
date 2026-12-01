@@ -1,11 +1,14 @@
 {
 	"format": 1,
 	"id": "dev.ketsuyumi.keep-commands-open",
-	"name": "Keep Commands Open",
-	"description": "In an app command's screen (like Mudae's /wa), Send sends the command and stays on that screen, ready to send it again, instead of closing.",
+	"name": "Keep Menus Open",
+	"description": "App command screens (like Mudae's /wa) and the emoji, GIF and sticker picker stay open after you send, so you can send again without reopening them.",
 	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
-	"icon": "SlashBoxIcon",
-	"version": "1.0.0",
+	"contributors": [
+		"bleelblep (keep the GIF picker open, from UI Tweaks, GPL-3.0)"
+	],
+	"icon": "StickerIcon",
+	"version": "1.1.0",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"

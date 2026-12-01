@@ -1,10 +1,15 @@
 import { Design } from '@valenced/discord/design'
 import { getModuleWithImportedPath } from '@valenced/discord/utils/modules/finders'
 import { instead } from '@valenced/patcher'
+import { useState } from 'react'
 import { ScrollView } from 'react-native'
+import { pickerDiag, startPicker } from './picker'
 
 /**
- * Keep Commands Open: after Send on an app command's screen (the App Launcher's command view, e.g.
+ * Keep Menus Open: app command screens and the emoji / GIF / sticker picker stay open after you
+ * send from them (the picker part is in picker.ts).
+ *
+ * App commands: after Send on an app command's screen (the App Launcher's command view, e.g.
  * Mudae's /wa), stay on that screen so you can send it again, instead of closing.
  *
  * The screen (modules/app_launcher/native/screens/command_view/AppLauncherCommandViewScreen.tsx)
@@ -19,32 +24,78 @@ const UTILS = 'modules/app_launcher/utils/AppLauncherUtils.tsx'
 const COMMAND_VIEW = 2
 
 interface Settings {
+	/** App command screens. */
 	on: boolean
+	sticker: boolean
+	gif: boolean
+	emoji: boolean
 }
-const DEFAULTS: Settings = { on: true }
+const DEFAULTS: Settings = { on: true, sticker: true, gif: true, emoji: true }
 let storage: any
 
 /** What the screen receives instead of success: it resets for another send. */
 class StayOpen extends Error {
 	constructor() {
-		super('Sent (Keep Commands Open keeps this screen open)')
+		super('Sent (Keep Menus Open keeps this screen open)')
 		this.name = 'StayOpen'
 	}
 }
 
 function SettingsPage() {
-	const { TableRowGroup, TableSwitchRow } = Design as any
+	const { Stack, Text, TableRow, TableRowGroup, TableSwitchRow } = Design as any
 	const s: Settings = { ...DEFAULTS, ...(storage?.use?.() ?? {}) }
+	const set = (patch: Partial<Settings>) => storage?.set?.({ ...s, ...patch }, true)
+	const [, refresh] = useState(0)
+	const d = pickerDiag
 	return (
 		<ScrollView contentContainerStyle={{ padding: 16 }}>
-			<TableRowGroup>
-				<TableSwitchRow
-					label="Stay on the command after Send"
-					subLabel="In the app command screen (like /wa), Send sends the command and keeps the screen open, ready to send again. Swipe it down or tap ✕ to close."
-					value={s.on}
-					onValueChange={(on: boolean) => storage?.set?.({ ...s, on }, true)}
-				/>
-			</TableRowGroup>
+			<Stack spacing={24}>
+				<TableRowGroup title="App commands">
+					<TableSwitchRow
+						label="Stay on the command after Send"
+						subLabel="In the app command screen (like /wa), Send sends the command and keeps the screen open, ready to send again. Swipe it down or tap ✕ to close."
+						value={s.on}
+						onValueChange={(on: boolean) => set({ on })}
+					/>
+				</TableRowGroup>
+
+				<TableRowGroup title="Emoji, GIF and sticker picker">
+					<TableSwitchRow
+						label="Stay open after sending a sticker"
+						value={s.sticker}
+						onValueChange={(sticker: boolean) => set({ sticker })}
+					/>
+					<TableSwitchRow
+						label="Stay open after sending a GIF"
+						value={s.gif}
+						onValueChange={(gif: boolean) => set({ gif })}
+					/>
+					<TableSwitchRow
+						label="Stay open after picking an emoji"
+						subLabel="Discord usually keeps it open for emoji already; this covers builds that don't."
+						value={s.emoji}
+						onValueChange={(emoji: boolean) => set({ emoji })}
+					/>
+				</TableRowGroup>
+
+				<TableRowGroup title="Picker status (tap to refresh)">
+					<TableRow label="Chat box" subLabel={d.refs} onPress={() => refresh(n => n + 1)} />
+					<TableRow label="Last send" subLabel={d.last} onPress={() => refresh(n => n + 1)} />
+					<TableRow
+						label="Watched"
+						subLabel={(d.picks.length ? d.picks.join(', ') : 'none yet') + `\nsendStickers: ${d.sendStickers}`}
+						onPress={() => refresh(n => n + 1)}
+					/>
+					<TableRow
+						label="Chat box methods"
+						subLabel={d.methods.length ? d.methods.join(', ') : 'none yet'}
+						onPress={() => refresh(n => n + 1)}
+					/>
+				</TableRowGroup>
+				<Text variant="text-xs/medium" color="text-muted">
+					If the picker still closes, send a sticker, come back here and screenshot this page.
+				</Text>
+			</Stack>
 		</ScrollView>
 	)
 }
@@ -53,6 +104,7 @@ export default plugin<{ jsonStorage: Settings }>({
 	jsonStorage: { load: true, default: DEFAULTS },
 	start({ cleanup, jsonStorage }) {
 		storage = jsonStorage
+		startPicker(cleanup, () => ({ ...DEFAULTS, ...(storage?.cache ?? {}) }))
 		cleanup(
 			getModuleWithImportedPath<any>(UTILS, mod => {
 				if (typeof mod?.executeAppLauncherCommand !== 'function') return
