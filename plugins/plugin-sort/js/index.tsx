@@ -45,7 +45,9 @@ import { ScrollView, View } from 'react-native'
  * 1.2.0: "by author • version" on every plugin card (Browse Plugins and Settings › Plugins), and a
  * filter per repository in Settings › Plugins. Valenced's PluginCard renders
  * <PluginInfo {...props} aligned />, and PluginInfo already draws "by {author} • {version}" when
- * given them; the cards just don't pass them. PluginCard and PluginInfo aren't reachable by
+ * given them; the cards just don't pass them. The details go next to the name instead, small:
+ * "Name  v1.0.4 · by Author" (the name's Text gets the name followed by a small dim Text).
+ * PluginCard and PluginInfo aren't reachable by
  * plugins, but the card's frame is Discord's Design.Card: with Valenced's beforeJSX hook on Card,
  * a Card whose child (the Pressable / View) holds an element with props.aligned === true and
  * props.info is a plugin card, and that element is made again with the author and version: from
@@ -305,31 +307,39 @@ function versionText(v: unknown) {
 /** PluginInfo's props with the author and version added (cached per info object). */
 function withDetails(props: any, jsx: (...a: any[]) => any) {
 	const info = props.info
-	if (!info || typeof info !== 'object' || props.author) return props
-	let extra = cardCache.get(info)
-	if (extra === undefined) {
+	if (!info || typeof info !== 'object' || typeof info.name !== 'string') return props
+	let next = cardCache.get(info)
+	if (next === undefined) {
 		let author = ''
 		let version = ''
 		if (typeof info.author === 'string') {
 			// A Browse card: info is the repo listing.
 			author = namesOf(info.author, info.contributors)
 			version = info.version ?? info.channels?.latest ?? info.order?.[0] ?? ''
-		} else if (typeof info.name === 'string') {
+		} else {
 			const p = installedNamed(info.name)
 			author = namesOf(p?.manifest?.author, p?.manifest?.contributors)
 			version = p?.manifest?.version ?? ''
 		}
+		const small = [versionText(version), author && `by ${author}`].filter(Boolean).join(' · ')
 		const { Text } = Design as any
-		extra = author || version
+		const runtime: any = ReactJSXRuntime
+		// The name stays the same text, followed in the same line by the details, small and dim.
+		next = small
 			? {
-					info: version && !info.size && !info.version ? { ...info, version: versionText(version) } : info,
-					author: author ? jsx(Text, { color: 'text-subtle', variant: 'heading-md/medium', children: author }) : undefined,
+					...info,
+					name: runtime.jsxs(runtime.Fragment, {
+						children: [
+							info.name,
+							jsx(Text, { variant: 'text-xs/medium', color: 'text-muted', children: `  ${small}` }),
+						],
+					}),
 				}
 			: null
-		cardCache.set(info, extra)
-		if (extra) cardsSeen++
+		cardCache.set(info, next)
+		if (next) cardsSeen++
 	}
-	return extra ? { ...props, ...extra, author: extra.author ?? props.author } : props
+	return next ? { ...props, info: next } : props
 }
 
 /** Plugin cards (a Design.Card around a PluginInfo element) get their details; returns the undo. */
@@ -521,7 +531,7 @@ function SettingsPage() {
 					subLabel={
 						!cardsHooked
 							? "Not available here: Valenced's cards couldn't be reached."
-							: `by author • v1.0.4 on every card in Browse Plugins and Settings › Plugins. ${
+							: `v1.0.4 · by author, small next to each name in Browse Plugins and Settings › Plugins. ${
 									cardsSeen ? `${cardsSeen} cards updated so far.` : 'Open Browse Plugins or Settings › Plugins to see it.'
 								}`
 					}
