@@ -463,7 +463,7 @@
       "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
       "icon": "ReactionIcon",
       "channels": {
-        "latest": "1.0.1"
+        "latest": "1.0.2"
       },
       "versions": {
         "1.0.0": {
@@ -483,6 +483,19 @@
           "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.compact-status@1.0.1.zip",
           "sha256": "b2f83c7e465a17a9b5c5dea06a7d16b2f6c518d84086c1a95bf9ce574add425d",
           "size": 2733,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.0.2": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.compact-status@1.0.2.zip",
+          "sha256": "d38e7b7cea9729a68d808048b06a677315eb1c0b28c2fc1165de6a20e286a13d",
+          "size": 3005,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
