@@ -11,7 +11,7 @@ Add this in Settings > Plugins > Advanced > Repository URL:
 • **Better Ignored** `1.0.2`: the Ignored page with a search bar, newest ignored first (or oldest / A–Z), jump to top / bottom buttons, tap a picture for their profile
 • **Block by ID** `1.3.5`: block anyone by pasting their user ID, even with no shared server or DM; tap a picture to open their profile
 • **Bulk Mute** `1.0.0`: select channels and mute or unmute them all at once
-• **Compact Status** `1.0.1`: a smaller status sheet, the statuses as one row of icons
+• **Compact Status** `1.0.2`: a smaller status sheet, the statuses as one row of icons (fixed: picking a status now always changes it)
 • **Default Typing Indicator** `1.0.0`: everyone's typing indicator as Discord's plain dots, no wiggling custom emoji
 • **DM Cleanup** `1.0.2`: a smaller Add Friends button, tick DMs and close them all at once
 • **DM Details+** `1.3.1`: hide the New Group button and Files tab in DM details, and add Stickers and Emoji tabs

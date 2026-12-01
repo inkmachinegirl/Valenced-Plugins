@@ -1,7 +1,12 @@
-import { ActionSheetActionCreators } from '@valenced/discord/actions'
+import {
+	ActionSheetActionCreators,
+	ToastActionCreators,
+} from '@valenced/discord/actions'
 import { Tokens } from '@valenced/discord/common/tokens'
 import { Stores } from '@valenced/discord/flux'
 import * as discordFinders from '@valenced/discord/utils/modules/finders'
+import { lookupModule } from '@valenced/modules/finders'
+import { withProps } from '@valenced/modules/finders/filters'
 import { instead } from '@valenced/patcher'
 import { cloneElement, isValidElement, useEffect, useState } from 'react'
 import { Image, Pressable, View } from 'react-native'
@@ -35,18 +40,73 @@ function currentStatus(): Status {
 	return 'online'
 }
 
-function setStatus(prev: Status, next: Status) {
-	try {
-		const found = (discordFinders as any).lookupModuleWithImportedPath?.(
-			'modules/multi_account/setUserStatus.tsx',
-		)
-		const mod = Array.isArray(found) ? found[0] : undefined
-		const fn = mod?.default ?? mod?.setUserStatus
-		if (typeof fn === 'function')
-			return fn({ prevStatus: prev, nextStatus: next })
-	} catch {}
-	// Fallback: Discord's settings action, as older versions did it.
-	S().UserSettingsActionCreators?.updateRemoteSettings?.({ status: next })
+/**
+ * Discord's setUserStatus. Discord loads it lazily, the first time its own status list is used,
+ * and this plugin replaces that list, so it is often not loaded: it is caught here when it is.
+ */
+const SET_USER_STATUS = 'modules/multi_account/setUserStatus.tsx'
+let setUserStatusFn: ((a: { prevStatus: Status; nextStatus: Status }) => unknown) | undefined
+
+function takeSetUserStatus(mod: any) {
+	const fn = mod?.default ?? mod?.setUserStatus
+	if (typeof fn === 'function') setUserStatusFn = fn
+}
+
+/** Discord's writer for your synced settings (status is one of them); loaded early, used app-wide. */
+function settingsWriter(): any {
+	for (const name of ['PreloadedUserSettingsActionCreators', 'updateAsync']) {
+		try {
+			const [mod] = lookupModule((withProps as any)(name), {
+				initialize: false,
+			} as any) as unknown as [any?]
+			const w = mod?.PreloadedUserSettingsActionCreators ?? mod
+			if (typeof w?.updateAsync === 'function') return w
+		} catch {}
+	}
+	return undefined
+}
+
+/** Sets your status. Returns false when no way to do it was found. */
+function setStatus(prev: Status, next: Status): boolean {
+	// 1. Discord's own setUserStatus, as its status list does.
+	if (!setUserStatusFn)
+		try {
+			const found = (discordFinders as any).lookupModuleWithImportedPath?.(
+				SET_USER_STATUS,
+			)
+			if (Array.isArray(found)) takeSetUserStatus(found[0])
+		} catch {}
+	if (setUserStatusFn)
+		try {
+			setUserStatusFn({ prevStatus: prev, nextStatus: next })
+			return true
+		} catch {}
+	// 2. What setUserStatus does underneath: write the status setting, and clear any
+	// "for 1 hour" expiry so the new status stays.
+	const w = settingsWriter()
+	if (w)
+		try {
+			w.updateAsync(
+				'status',
+				(s: any) => {
+					s.status = { value: next }
+					const e = s.statusExpiresAtMs
+					if (typeof e === 'string') s.statusExpiresAtMs = '0'
+					else if (typeof e === 'bigint') s.statusExpiresAtMs = BigInt(0)
+					else if (typeof e === 'number') s.statusExpiresAtMs = 0
+				},
+				0,
+			)
+			return true
+		} catch {}
+	// 3. Older Discord builds.
+	const old = S().UserSettingsActionCreators?.updateRemoteSettings
+	if (typeof old === 'function')
+		try {
+			old({ status: next })
+			return true
+		} catch {}
+	return false
 }
 
 function sheetColor(): string {
@@ -112,7 +172,13 @@ function CompactStatus() {
 							accessibilityState={{ selected: on }}
 							onPress={() => {
 								if (!on) {
-									setStatus(status, s)
+									if (!setStatus(status, s)) {
+										;(ToastActionCreators as any).open?.('compact-status-failed', {
+											text: "Couldn't change your status. Try again in a moment.",
+											variant: 'error',
+										})
+										return
+									}
 									set(s)
 								}
 								;(ActionSheetActionCreators as any).hideActionSheet?.()
@@ -158,6 +224,8 @@ function rework(node: any, depth = 0): any {
 
 export default plugin({
 	start({ cleanup }) {
+		// Catch setUserStatus whenever Discord loads it (now or later).
+		cleanup(findModule(SET_USER_STATUS, [], takeSetUserStatus))
 		cleanup(
 			findModule(SHEET, [], (mod: any) => {
 				const target = mod?.default
