@@ -1843,17 +1843,30 @@
     },
     "dev.ketsuyumi.plugin-sort": {
       "name": "Plugin Sort",
-      "description": "More sorts and filters in Settings › Plugins: sort by most resource use, longest call (stutters), most calls, slowest startup or most hooks, and filter plugins that cause stutters or that sat unused all session. Uses Performance Monitor's numbers.",
+      "description": "More sorts and filters in Settings › Plugins: by repository, recently updated, installed, configured or toggled, waiting for restart, has update, and by resource use; pin plugins to the top. Cost sorts use Performance Monitor's numbers.",
       "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
       "icon": "FiltersHorizontalIcon",
       "channels": {
-        "latest": "1.0.0"
+        "latest": "1.1.0"
       },
       "versions": {
         "1.0.0": {
           "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.plugin-sort@1.0.0.zip",
           "sha256": "02c940b7881841aac77dcd652f436e791297cee0c8b0e5d2745a57fdb1004871",
           "size": 2147,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.1.0": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.plugin-sort@1.1.0.zip",
+          "sha256": "5818b619ad8e6d2dda4c51fdb11a5c2a7589cf2acc840b70b0066fa52674bcf5",
+          "size": 4571,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
