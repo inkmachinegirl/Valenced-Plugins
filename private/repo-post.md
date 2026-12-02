@@ -37,7 +37,7 @@ Add this in Settings > Plugins > Advanced > Repository URL:
 • **Ignore by Role** `1.1.0`: type a server and a role, then pick who with that role to ignore
 • **Jump to Last Active** `1.0.1`: long-press a message to jump to that person's (or your) last message here or in the server
 • **Meow Picker** `1.5.0`: a cat button with a picker full of meows and cat kaomoji
-• **Never Talked** `1.5.0`: show only people who talked, in every server or chosen ones, or mark who never did
+• **Never Talked** `1.5.1`: show only people who talked, in every server or chosen ones, or mark who never did
 • **No Blackout** `1.0.2`: stop the screen going black in calls when the proximity sensor is covered
 • **Plugin Sort** `1.2.2`: version and author small next to each plugin name, a filter per repo, sorts by repo, recently updated / installed / configured / toggled, waiting for restart, has update or resource use, and pinned plugins on top
 • **Plugin Exporter** `1.0.3`: back up all your plugins, repos and settings to a file or the clipboard, and restore them on any phone

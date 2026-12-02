@@ -5,11 +5,13 @@ import { Dispatcher } from '@valenced/discord/common/flux'
  * everyone gets checked, not only the ~100 people Discord loads where you are. It asks Discord
  * for the next 200 rows the way the list does when you scroll (GUILD_SUBSCRIPTIONS_CHANNEL,
  * actions/GuildSubscriptionsActionCreators.tsx), only once the rows already loaded are checked,
- * and at most every 20 seconds. The top (0–99) stays loaded, like Discord does.
+ * and at most every 20 seconds (5 when everyone loaded was already known). The top (0–99) stays loaded, like Discord does.
  */
 
 const STEP_MS = 20_000
-const TICK_MS = 4000
+/** When everyone loaded is already known (after a restart, nothing to search): faster. */
+const QUICK_STEP_MS = 5000
+const TICK_MS = 2500
 /** The list counts as closed when Discord hasn't read it for this long. */
 const CLOSED_MS = 10_000
 /** Rows asked for at a time (Discord's ranges are 100 rows). */
@@ -44,9 +46,11 @@ export function createWalker(
 				walks.delete(guildId)
 				continue
 			}
-			if (w.next >= w.total || now - w.steppedAt < STEP_MS) continue
+			if (w.next >= w.total) continue
+			const left = waiting(guildId)
 			// Still checking the people loaded: don't load more yet.
-			if (waiting(guildId) > 15) continue
+			if (left > 15) continue
+			if (now - w.steppedAt < (left === 0 ? QUICK_STEP_MS : STEP_MS)) continue
 			const ranges = [[0, RANGE - 1]]
 			for (let i = 0; i < 2 && w.next + i * RANGE < w.total; i++)
 				ranges.push([w.next + i * RANGE, w.next + (i + 1) * RANGE - 1])
