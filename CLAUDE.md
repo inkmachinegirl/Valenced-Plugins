@@ -36,6 +36,7 @@ Private plugins (folder → name):
 | `ghost-log` | Ghost Log+ | |
 | `instant-actions` | Instant Actions+ | |
 | `media-controls` | Media Controls | |
+| `now-playing-status` | Now Playing Status | What the phone plays as your Discord status (LOCAL_ACTIVITY_UPDATE), with a monitor and controls; needs Media Controls + Media Bridge. Credits bleelblep/kmmiio99o (GPL-3.0) |
 | `multi-select` | Multi Select | |
 | `read-all` | Read All Servers+ | |
 | `skip-confirmations` | Skip Confirmations | |

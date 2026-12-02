@@ -1,0 +1,335 @@
+import { Dispatcher } from '@valenced/discord/common/flux'
+import { Stores } from '@valenced/discord/flux'
+import { callNativeMethod } from '@valenced/modules/native'
+import { discordImage, lookUpCover } from './cover'
+
+/**
+ * Now Playing Status's engine: reads what the phone plays (Media Controls' native half, fed by
+ * the Media Bridge app) and sets it as your activity with Discord's own LOCAL_ACTIVITY_UPDATE,
+ * the event games and RPC apps use. Discord then sends it in your presence like any activity.
+ *
+ * Discord only includes such an activity when it has an application ID (LocalActivityStore,
+ * updateActivities), so it carries one: Multi Scrobbler's by default, or yours from the settings.
+ */
+
+export type Kind = 'auto' | 'listening' | 'watching' | 'playing'
+export type Line = 'song' | 'artist' | 'app'
+
+export interface Settings {
+	on: boolean
+	kind: Kind
+	/** What the short status line (member list, DMs) shows. */
+	line: Line
+	/** Keep the status while paused (marked Paused), instead of clearing it. */
+	showPaused: boolean
+	progress: boolean
+	cover: boolean
+	/** Apps switched off (package names). */
+	off: string[]
+	/** Every app seen playing: package -> name. */
+	seen: Record<string, string>
+	/** Your own Discord application ID; empty for the default. */
+	appId: string
+}
+
+export const DEFAULTS: Settings = {
+	on: true,
+	kind: 'auto',
+	line: 'song',
+	showPaused: false,
+	progress: true,
+	cover: true,
+	off: [],
+	seen: {},
+	appId: '',
+}
+
+/** Multi Scrobbler's Discord application (kmmiio99o), as that plugin uses. */
+export const DEFAULT_APP_ID = '1090155131007406132'
+const SOCKET = 'NowPlayingStatus@Valenced'
+const PID = 23130
+const POLL_MS = 2000
+/** Discord limits presence updates; never send more often than this. */
+const MIN_SEND_MS = 4000
+
+const ACTIVITY_TYPE = { playing: 0, listening: 2, watching: 3 } as const
+const STATUS_DISPLAY = { app: 0, artist: 1, song: 2 } as const
+const VIDEO_APPS = /youtube(?!.*music)|netflix|twitch|crunchyroll|primevideo|amazon\.avod|disney|hbo|max\.|vlc|mxtech|plex|jellyfin|hulu|tiktok|instagram/i
+
+export interface Media {
+	app: string
+	pkg: string
+	title: string
+	artist: string
+	album: string
+	playing: boolean
+	position: number
+	duration: number
+	artUrl: string
+}
+
+export type Phase =
+	| 'off'
+	| 'no-media-controls'
+	| 'no-bridge'
+	| 'no-access'
+	| 'nothing-playing'
+	| 'app-off'
+	| 'paused-hidden'
+	| 'showing'
+
+export interface LogEntry {
+	t: number
+	text: string
+	bad?: boolean
+}
+
+export interface Monitor {
+	phase: Phase
+	detail: string
+	media: Media | null
+	/** What was last sent to Discord (null: cleared). */
+	sent: any
+	sentAt: number
+	coverNote: string
+	log: LogEntry[]
+	error: string
+}
+
+let monitor: Monitor = {
+	phase: 'off',
+	detail: '',
+	media: null,
+	sent: null,
+	sentAt: 0,
+	coverNote: '',
+	log: [],
+	error: '',
+}
+const listeners = new Set<() => void>()
+export const getMonitor = () => monitor
+export function subscribe(fn: () => void) {
+	listeners.add(fn)
+	return () => void listeners.delete(fn)
+}
+function update(patch: Partial<Monitor>) {
+	monitor = { ...monitor, ...patch }
+	for (const l of listeners) l()
+}
+export function log(text: string, bad = false) {
+	update({ log: [{ t: Date.now(), text, bad }, ...monitor.log].slice(0, 40) })
+}
+
+let read: () => Settings = () => DEFAULTS
+let save: (s: Settings) => void = () => {}
+
+const call = callNativeMethod as unknown as (method: string, args: unknown[]) => Promise<any>
+
+export function kindFor(s: Settings, m: Media): Exclude<Kind, 'auto'> {
+	if (s.kind !== 'auto') return s.kind
+	return VIDEO_APPS.test(m.pkg) || VIDEO_APPS.test(m.app) ? 'watching' : 'listening'
+}
+
+/** The activity for [m], without the cover. */
+export function buildActivity(s: Settings, m: Media, now = Date.now()): any {
+	const kind = kindFor(s, m)
+	const appName = m.app || m.pkg || 'Music'
+	const activity: any = {
+		name: appName,
+		type: ACTIVITY_TYPE[kind],
+		details: fit(m.title),
+		application_id: s.appId.trim() || DEFAULT_APP_ID,
+		flags: 0,
+		status_display_type: STATUS_DISPLAY[s.line],
+	}
+	const by = m.artist.trim()
+	if (!m.playing) activity.state = fit(by ? `Paused · ${by}` : 'Paused')
+	else if (by) activity.state = fit(by)
+	if (s.line === 'artist' && !by) activity.status_display_type = STATUS_DISPLAY.song
+	if (s.progress && m.playing && m.position >= 0) {
+		const start = now - m.position
+		activity.timestamps = m.duration > 0 ? { start, end: start + m.duration } : { start }
+	}
+	return activity
+}
+
+/** Discord wants 2 to 128 characters; a one-letter title gets an invisible second one. */
+function fit(text: string): string {
+	const t = text.trim()
+	const chars = [...t]
+	if (chars.length > 128) return `${chars.slice(0, 127).join('')}…`
+	return chars.length < 2 ? `${t}\u200b` : t
+}
+
+function toMedia(s: any): Media | null {
+	if (!s?.active || !s?.title) return null
+	return {
+		app: String(s.app ?? ''),
+		pkg: String(s.package ?? ''),
+		title: String(s.title ?? ''),
+		artist: String(s.artist ?? ''),
+		album: String(s.album ?? ''),
+		playing: !!s.playing,
+		position: Number(s.position ?? 0) + (s.playing && s.age > 0 ? Number(s.age) : 0),
+		duration: Number(s.duration ?? 0),
+		artUrl: String(s.artUrl ?? ''),
+	}
+}
+
+function dispatch(activity: any) {
+	try {
+		;(Dispatcher as any).dispatch({ type: 'LOCAL_ACTIVITY_UPDATE', activity, pid: PID, socketId: SOCKET })
+	} catch (e: any) {
+		update({ error: `Couldn't set the activity: ${e?.message ?? e}` })
+	}
+}
+
+let lastKey = ''
+let lastSent = 0
+let pending: ReturnType<typeof setTimeout> | undefined
+let coverFor = ''
+let coverId: string | undefined
+
+/** Without timestamps, and the start rounded, so normal progress doesn't count as a change. */
+function keyOf(a: any): string {
+	if (!a) return 'none'
+	const { timestamps, ...rest } = a
+	return JSON.stringify([rest, timestamps ? Math.round(timestamps.start / 3000) : 0, timestamps?.end ? 1 : 0])
+}
+
+function send(activity: any, reason: string) {
+	const key = keyOf(activity)
+	if (key === lastKey) return
+	const wait = lastSent + MIN_SEND_MS - Date.now()
+	clearTimeout(pending)
+	if (wait > 0) {
+		pending = setTimeout(() => send(activity, reason), wait)
+		return
+	}
+	lastKey = key
+	lastSent = Date.now()
+	dispatch(activity)
+	update({ sent: activity, sentAt: lastSent })
+	log(activity ? `Sent: ${activity.details}${activity.state ? ` · ${activity.state}` : ''} (${reason})` : `Cleared (${reason})`)
+}
+
+export function clear(reason: string) {
+	send(null, reason)
+}
+
+async function withCover(s: Settings, m: Media, activity: any) {
+	if (!s.cover) return activity
+	const want = `${m.pkg}|${m.title}|${m.artist}|${m.album}|${m.artUrl}`
+	if (want !== coverFor) {
+		coverFor = want
+		coverId = undefined
+		let url = m.artUrl.startsWith('https://') ? m.artUrl : ''
+		let from = 'the player'
+		if (!url && m.artist) {
+			url = await lookUpCover(m.artist, m.title, m.album)
+			from = 'iTunes'
+		}
+		if (!url) update({ coverNote: 'No cover found' })
+		else {
+			const r = await discordImage(activity.application_id, url)
+			coverId = r.id
+			update({ coverNote: r.id ? `Cover from ${from}` : `No cover: ${r.error}` })
+			if (r.error) log(`Cover: ${r.error}`, true)
+		}
+		if (coverFor !== want) return activity
+	}
+	if (coverId) activity.assets = m.album ? { large_image: coverId, large_text: m.album.slice(0, 128) } : { large_image: coverId }
+	return activity
+}
+
+async function tick() {
+	const s = read()
+	if (!s.on) {
+		if (monitor.phase !== 'off') clear('turned off')
+		return update({ phase: 'off', detail: 'Turned off' })
+	}
+	let raw: any
+	try {
+		raw = await call('mediaControls.state', [])
+	} catch (e: any) {
+		if (monitor.sent) clear('Media Controls stopped')
+		return update({
+			phase: 'no-media-controls',
+			detail: 'Media Controls is off or not installed. Install and turn it on: it reads what the phone plays.',
+			media: null,
+		})
+	}
+	if (!raw?.heard) {
+		if (monitor.sent) clear('Media Bridge stopped')
+		return update({ phase: 'no-bridge', detail: "Media Bridge hasn't answered. Open the Media Bridge app once.", media: null })
+	}
+	if (raw.access === false) {
+		if (monitor.sent) clear('no notification access')
+		return update({ phase: 'no-access', detail: 'Media Bridge needs notification access (open it and allow).', media: null })
+	}
+	const m = toMedia(raw)
+	update({ media: m, error: '' })
+	if (!m) {
+		if (monitor.phase !== 'nothing-playing') clear('nothing playing')
+		return update({ phase: 'nothing-playing', detail: 'Nothing is playing' })
+	}
+	if (m.pkg && s.seen[m.pkg] !== (m.app || m.pkg)) save({ ...s, seen: { ...s.seen, [m.pkg]: m.app || m.pkg } })
+	if (m.pkg && s.off.includes(m.pkg)) {
+		if (monitor.phase !== 'app-off') clear(`${m.app || m.pkg} is switched off`)
+		return update({ phase: 'app-off', detail: `${m.app || m.pkg} is switched off in the apps list` })
+	}
+	if (!m.playing && !s.showPaused) {
+		if (monitor.phase !== 'paused-hidden') clear('paused')
+		return update({ phase: 'paused-hidden', detail: 'Paused: hidden until it plays again' })
+	}
+	const activity = await withCover(s, m, buildActivity(s, m))
+	update({ phase: 'showing', detail: m.playing ? 'Showing' : 'Showing (paused)' })
+	send(activity, m.playing ? 'playing' : 'paused')
+}
+
+/** How Discord sees your activities right now (what it sends to everyone). */
+export function discordView(): { ours: any; others: any[] } {
+	let list: any[] = []
+	try {
+		list = (Stores as any).SelfPresenceStore?.getActivities?.() ?? (Stores as any).LocalActivityStore?.getActivities?.() ?? []
+	} catch {}
+	const sent = monitor.sent
+	const ours = sent ? list.find(a => a?.application_id === sent.application_id && a?.details === sent.details) : undefined
+	return { ours, others: list.filter(a => a !== ours && a?.type !== 4) }
+}
+
+let timer: ReturnType<typeof setInterval> | undefined
+let busy = false
+
+/** Re-reads now (after a setting changes). */
+export function refresh() {
+	lastKey = lastKey === 'none' ? 'none' : `${lastKey}*`
+	void run()
+}
+
+async function run() {
+	if (busy) return
+	busy = true
+	try {
+		await tick()
+	} catch (e: any) {
+		update({ error: e?.message ?? String(e) })
+	} finally {
+		busy = false
+	}
+}
+
+export function start(getSettings: () => Settings, setSettings: (s: Settings) => void) {
+	read = getSettings
+	save = setSettings
+	log('Started')
+	void run()
+	timer = setInterval(run, POLL_MS)
+	return () => {
+		clearInterval(timer)
+		clearTimeout(pending)
+		dispatch(null)
+		lastKey = ''
+		update({ phase: 'off', sent: null })
+	}
+}
