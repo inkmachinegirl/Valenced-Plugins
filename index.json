@@ -1796,11 +1796,11 @@
     },
     "dev.ketsuyumi.never-talked": {
       "name": "Never Talked",
-      "description": "Marks people in a server's member list who have never sent a message there (\"Never talked here\" under their name), and can hide them per server. Checks only the people you see, slowly, and remembers the answers.",
+      "description": "Marks people in a server's member list who have never sent a message there (\"Never talked here\" under their name), and per server can show only the people who talked. Checks up to 10 people per search, learns from messages Discord loads, and remembers the answers.",
       "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
       "icon": "ChatXIcon",
       "channels": {
-        "latest": "1.2.0"
+        "latest": "1.3.0"
       },
       "versions": {
         "1.0.0": {
@@ -1859,6 +1859,19 @@
           "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.never-talked@1.2.0.zip",
           "sha256": "d453bc8d7d35603068ea8c66279432a1481cb4c45b7cd81920990f0bb90560ef",
           "size": 3581,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.3.0": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.never-talked@1.3.0.zip",
+          "sha256": "8af00afc7b7938bf389373aa702dd5f2f62d4ffdc6ad7fc7f23acc3ad06a199b",
+          "size": 4749,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
