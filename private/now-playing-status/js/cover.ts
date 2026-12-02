@@ -129,9 +129,15 @@ const SITES: [RegExp, string][] = [
 	[/poweramp|maxmpz/i, 'powerampapp.com'],
 ]
 
-/** A logo link for the app (Google's public site-icon service), or '' for apps it doesn't know. */
+/** Apps with their own logo, kept in this repo (logos/), checked before SITES. */
+const RAW = 'https://raw.githubusercontent.com/inkmachinegirl/Valenced-Plugins/main/private/now-playing-status/logos/'
+const OWN: [RegExp, string][] = [[/morphe/i, `${RAW}morphe.png`]]
+
+/** A logo link for the app (its own logo, else Google's public site-icon service), or '' for apps it doesn't know. */
 export function appLogo(pkg: string, app: string): string {
 	const both = `${pkg} ${app}`
+	const own = OWN.find(([re]) => re.test(both))?.[1]
+	if (own) return own
 	const site = SITES.find(([re]) => re.test(both))?.[1]
 	return site ? `https://www.google.com/s2/favicons?domain=${site}&sz=256` : ''
 }
