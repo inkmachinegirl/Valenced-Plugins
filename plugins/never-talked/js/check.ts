@@ -15,6 +15,9 @@ import type { Answer } from './list'
 
 const GAP_MS = 3000
 const JITTER_MS = 1500
+/** While you're in chat (member list closed): gentler, one search every 6–9 seconds. */
+const SLOW_GAP_MS = 6000
+const SLOW_JITTER_MS = 3000
 const NEVER_TTL = 30 * 864e5
 const QUEUE_MAX = 400
 /** People per search. Lowered to 1 if Discord ever refuses several at once. */
@@ -56,7 +59,11 @@ export function authorsOf(body: any): Set<string> {
 	return out
 }
 
-export function createChecker(store: Store, onAnswer: () => void) {
+export function createChecker(
+	store: Store,
+	onAnswer: () => void,
+	slow: () => boolean = () => false,
+) {
 	/** `${guildId}:${userId}`, the end of the line goes first. */
 	const queue: string[] = []
 	const queued = new Set<string>()
@@ -185,7 +192,11 @@ export function createChecker(store: Store, onAnswer: () => void) {
 			}
 		} finally {
 			busy = false
-			schedule(GAP_MS + Math.random() * JITTER_MS)
+			schedule(
+				slow()
+					? SLOW_GAP_MS + Math.random() * SLOW_JITTER_MS
+					: GAP_MS + Math.random() * JITTER_MS,
+			)
 		}
 	}
 

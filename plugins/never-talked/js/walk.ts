@@ -1,7 +1,8 @@
 import { Dispatcher } from '@valenced/discord/common/flux'
 
 /**
- * Loads a big member list piece by piece while it's open in "only people who talked" mode, so
+ * Loads a big member list piece by piece while it is read (open, or read in the background while
+ * you chat) in "only people who talked" mode, so
  * everyone gets checked, not only the ~100 people Discord loads where you are. It asks Discord
  * for the next 200 rows the way the list does when you scroll (GUILD_SUBSCRIPTIONS_CHANNEL,
  * actions/GuildSubscriptionsActionCreators.tsx), only once the rows already loaded are checked,

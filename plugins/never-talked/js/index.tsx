@@ -24,6 +24,8 @@ interface Settings {
 	hideGuilds: string[]
 	/** In those servers only people known to have talked are shown (not checked yet: hidden too). */
 	onlyTalked: boolean
+	/** Keep checking the server you're in while you chat (member list closed). */
+	background: boolean
 	/** Hidden in every server (then `showGuilds` are the exceptions). */
 	hideAll: boolean
 	showGuilds: string[]
@@ -32,6 +34,7 @@ const DEFAULTS: Settings = {
 	answers: {},
 	hideGuilds: [],
 	onlyTalked: true,
+	background: true,
 	hideAll: false,
 	showGuilds: [],
 }
@@ -39,6 +42,11 @@ let storage: any
 let answers: Record<string, [0 | 1, number]> = {}
 let hideGuilds = new Set<string>()
 let onlyTalked = true
+let background = true
+/** When Discord itself last read a member list (it's open), and whether we're reading one. */
+let discordReadAt = 0
+let ourRead = false
+const listOpen = () => Date.now() - discordReadAt < 5000
 let hideAll = false
 let showGuilds = new Set<string>()
 /** Whether a server's member list hides people (this plugin's setting or Chat Filters' eye). */
@@ -55,6 +63,7 @@ const settingsNow = (): Settings => ({
 	answers,
 	hideGuilds: [...hideGuilds],
 	onlyTalked,
+	background,
 	hideAll,
 	showGuilds: [...showGuilds],
 })
@@ -191,6 +200,7 @@ function SettingsPage() {
 	const { TableRowGroup, TableRow, TableSwitchRow } = Design as any
 	const [, tick] = useState(0)
 	const [strict, setStrict] = useState(onlyTalked)
+	const [inChat, setInChat] = useState(background)
 	const [all, setAll] = useState(hideAll)
 	const never = Object.values(answers).filter(a => a[0] === 0).length
 	const talked = Object.keys(answers).length - never
@@ -246,6 +256,20 @@ function SettingsPage() {
 						redraw()
 					}}
 				/>
+				<TableSwitchRow
+					label="Keep going while you chat"
+					subLabel={
+						inChat
+							? "The server you're in is checked even with its member list closed, more slowly (a search every 6–9 seconds)"
+							: 'Off: only while a member list is open'
+					}
+					value={inChat}
+					onValueChange={(v: boolean) => {
+						background = v
+						setInChat(v)
+						save()
+					}}
+				/>
 			</TableRowGroup>
 			<TableRowGroup title="Status">
 				{walkStatus.total ? (
@@ -286,6 +310,8 @@ export default plugin({
 		answers = { ...s.answers }
 		hideGuilds = new Set(s.hideGuilds)
 		onlyTalked = s.onlyTalked !== false
+		background = s.background !== false
+		discordReadAt = 0
 		hideAll = s.hideAll === true
 		showGuilds = new Set(s.showGuilds)
 		learnGuilds.clear()
@@ -303,6 +329,7 @@ export default plugin({
 				},
 			},
 			redraw,
+			() => background && !listOpen(),
 		)
 		walker = createWalker(
 			guildId => current?.waiting(guildId) ?? 0,
@@ -314,6 +341,39 @@ export default plugin({
 		)
 		kept.clear()
 		;(globalThis as any).__neverTalked = api
+
+		// While you chat: the server you're in is read and loaded as if its member list were open.
+		const subscribedAt = new Map<string, number>()
+		const inBackground = setInterval(() => {
+			if (!background || listOpen()) return
+			try {
+				const channelId = S().SelectedChannelStore?.getChannelId?.()
+				const guildId = guildOf(channelId)
+				if (!guildId || !hiddenIn(guildId)) return
+				ourRead = true
+				let props: any
+				try {
+					props = S().ChannelMemberStore?.getProps?.(guildId, channelId)
+				} finally {
+					ourRead = false
+				}
+				// Nothing loaded yet (the list was never opened): ask for its top, once in a while.
+				const now = Date.now()
+				if (
+					!props?.rows?.length &&
+					now - (subscribedAt.get(channelId) ?? 0) > 30_000
+				) {
+					subscribedAt.set(channelId, now)
+					;(Dispatcher as any).dispatch({
+						type: 'GUILD_SUBSCRIPTIONS_CHANNEL',
+						guildId,
+						channelId,
+						ranges: [[0, 99]],
+					})
+				}
+			} catch {}
+		}, 2500)
+		cleanup(() => clearInterval(inBackground))
 
 		// Messages Discord loads anyway: their authors talked, no search needed.
 		for (const type of LEARN_FROM)
@@ -330,6 +390,7 @@ export default plugin({
 					'getProps',
 					function (this: unknown, args: any[], orig: any) {
 						const out: any = Reflect.apply(orig, this, args)
+						if (!ourRead) discordReadAt = Date.now()
 						try {
 							const guildId = String(args[0] ?? '')
 							const rows = out?.rows
