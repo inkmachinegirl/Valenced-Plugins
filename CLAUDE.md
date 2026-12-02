@@ -36,14 +36,14 @@ Private plugins (folder → name):
 | `ghost-log` | Ghost Log+ | |
 | `instant-actions` | Instant Actions+ | |
 | `media-controls` | Media Controls | |
-| `now-playing-status` | Now Playing Status | What the phone plays as your Discord status (LOCAL_ACTIVITY_UPDATE), with a monitor and controls; needs Media Controls + Media Bridge. Credits bleelblep/kmmiio99o (GPL-3.0) |
+| `now-playing-status` | Now Playing Status | What the phone plays as your Discord status (LOCAL_ACTIVITY_UPDATE), with a monitor and controls; own native half listens to Media Bridge (falls back to Media Controls'). Credits bleelblep/kmmiio99o (GPL-3.0) |
 | `multi-select` | Multi Select | |
 | `read-all` | Read All Servers+ | |
 | `skip-confirmations` | Skip Confirmations | |
 | `staff-tags` | Staff Tags+ | |
 
 Private plugins with a native half (`dist.android` in the manifest: `chatlock-plus`, `ghost-log`,
-`media-controls`) ship a prebuilt `plugin.jar` next to the manifest; the pack script refuses to pack
+`media-controls`, `now-playing-status`) ship a prebuilt `plugin.jar` next to the manifest; the pack script refuses to pack
 one without it. To rebuild a jar: `./gradlew :private:<name>:dexJar` (needs the Valenced API, from
 GitHub Packages or built from Valenced's source into mavenLocal), then copy
 `private/<name>/build/outputs/plugin/plugin.jar` next to the manifest.

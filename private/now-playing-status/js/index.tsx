@@ -268,7 +268,7 @@ function SettingsPage() {
 				</Stack>
 
 				<Text variant="text-xs/medium" color="text-muted">
-					Needs Media Controls (turned on) and the Media Bridge app with notification access. Type /nowplaying in any
+					Needs the Media Bridge app with notification access. Media Controls isn't needed (it's used if this plugin's own part isn't running). Type /nowplaying in any
 					chat to turn it on or off.
 				</Text>
 			</Stack>

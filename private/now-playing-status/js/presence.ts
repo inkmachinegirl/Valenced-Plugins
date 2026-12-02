@@ -4,7 +4,8 @@ import { callNativeMethod } from '@valenced/modules/native'
 import { discordImage, lookUpCover } from './cover'
 
 /**
- * Now Playing Status's engine: reads what the phone plays (Media Controls' native half, fed by
+ * Now Playing Status's engine: reads what the phone plays (this plugin's native half, or Media
+ * Controls' if that's the one running, both fed by
  * the Media Bridge app) and sets it as your activity with Discord's own LOCAL_ACTIVITY_UPDATE,
  * the event games and RPC apps use. Discord then sends it in your presence like any activity.
  *
@@ -70,7 +71,7 @@ export interface Media {
 
 export type Phase =
 	| 'off'
-	| 'no-media-controls'
+	| 'no-native'
 	| 'no-bridge'
 	| 'no-access'
 	| 'nothing-playing'
@@ -125,6 +126,33 @@ let save: (s: Settings) => void = () => {}
 
 const call = callNativeMethod as unknown as (method: string, args: unknown[]) => Promise<any>
 
+const HELLO_EVERY_MS = 10_000
+let helloAt = 0
+
+/**
+ * The phone's media state: from this plugin's own native half, or from Media Controls' when this
+ * one isn't loaded (installed without restarting Discord) or hasn't heard Media Bridge yet.
+ * Throws when neither native half is running.
+ */
+async function readState(): Promise<{ raw: any; via: 'own' | 'media-controls' }> {
+	let own: any
+	try {
+		own = await call('nowPlayingStatus.state', [])
+	} catch {}
+	if (own?.heard) return { raw: own, via: 'own' }
+	if (own && Date.now() - helloAt > HELLO_EVERY_MS) {
+		helloAt = Date.now()
+		call('nowPlayingStatus.hello', []).catch(() => {})
+	}
+	try {
+		const theirs = await call('mediaControls.state', [])
+		if (theirs?.heard || !own) return { raw: theirs, via: 'media-controls' }
+	} catch (e) {
+		if (!own) throw e
+	}
+	return { raw: own, via: 'own' }
+}
+
 export function kindFor(s: Settings, m: Media): Exclude<Kind, 'auto'> {
 	if (s.kind !== 'auto') return s.kind
 	return VIDEO_APPS.test(m.pkg) || VIDEO_APPS.test(m.app) ? 'watching' : 'listening'
@@ -174,7 +202,8 @@ function toMedia(s: any): Media | null {
 		artist: String(s.artist ?? ''),
 		album: String(s.album ?? ''),
 		playing: !!s.playing,
-		position: Number(s.position ?? 0) + (s.playing && s.age > 0 ? Number(s.age) : 0),
+		// Already moved forward to now by the native side.
+		position: Number(s.position ?? 0),
 		duration: Number(s.duration ?? 0),
 		artUrl: String(s.artUrl ?? ''),
 	}
@@ -254,19 +283,23 @@ async function tick() {
 	}
 	let raw: any
 	try {
-		raw = await call('mediaControls.state', [])
-	} catch (e: any) {
-		if (monitor.sent) clear('Media Controls stopped')
+		;({ raw } = await readState())
+	} catch {
+		if (monitor.sent) clear('native part stopped')
 		return update({
-			phase: 'no-media-controls',
+			phase: 'no-native',
 			detail:
-				"Media Controls isn't running. Install Media Controls 1.0.11 or newer, turn it on, then fully close and reopen Discord (its native part only loads when Discord starts).",
+				"This plugin's native part isn't running yet. Fully close Discord and open it again (native parts only load when Discord starts).",
 			media: null,
 		})
 	}
 	if (!raw?.heard) {
 		if (monitor.sent) clear('Media Bridge stopped')
-		return update({ phase: 'no-bridge', detail: "Media Bridge hasn't answered. Open the Media Bridge app once.", media: null })
+		return update({
+			phase: 'no-bridge',
+			detail: "Media Bridge hasn't answered. Install the Media Bridge app, open it once and allow notification access.",
+			media: null,
+		})
 	}
 	if (raw.access === false) {
 		if (monitor.sent) clear('no notification access')
