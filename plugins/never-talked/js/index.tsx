@@ -4,7 +4,7 @@ import { instead } from '@valenced/patcher'
 import { useState } from 'react'
 import { ScrollView } from 'react-native'
 import { checkStatus, createChecker } from './check'
-import { rework } from './list'
+import { rework, withRows } from './list'
 
 const S = () => Stores as any
 
@@ -63,8 +63,19 @@ const api = {
 	},
 }
 
-/** getProps hands out a new object each time around the same rows: reuse our answer for them. */
-const cache = new WeakMap<object, { v: number; hide: boolean; out: any }>()
+/**
+ * Our answers, so Discord gets back the very same object while nothing changed: by Discord's
+ * object (same object in, same out) and by its rows (a new object around the same rows).
+ */
+interface Done {
+	v: number
+	hide: boolean
+	/** Our rows and groups, or undefined when Discord's are used unchanged. */
+	rows?: any[]
+	groups?: any
+}
+const byRows = new WeakMap<object, Done>()
+const byProps = new WeakMap<object, { v: number; hide: boolean; result: any }>()
 
 function SettingsPage() {
 	const { TableRowGroup, TableRow } = Design as any
@@ -142,19 +153,24 @@ export default plugin({
 							const rows = out?.rows
 							if (!guildId || !Array.isArray(rows)) return out
 							const hide = hideGuilds.has(guildId)
-							const hit = cache.get(rows)
-							if (hit && hit.v === version && hit.hide === hide)
-								return { ...out, rows: hit.out.rows, groups: hit.out.groups }
-							const c = checker()
-							const next = rework(
-								out,
-								guildId,
-								uid => c?.answer(guildId, uid),
-								hide,
-								uid => c?.seen(guildId, uid),
-							)
-							cache.set(rows, { v: version, hide, out: next })
-							return next
+							const same = byProps.get(out)
+							if (same && same.v === version && same.hide === hide) return same.result
+							let done = byRows.get(rows)
+							if (!done || done.v !== version || done.hide !== hide) {
+								const c = checker()
+								const next = rework(
+									out,
+									guildId,
+									uid => c?.answer(guildId, uid),
+									hide,
+									uid => c?.seen(guildId, uid),
+								)
+								done = next === out ? { v: version, hide } : { v: version, hide, rows: next.rows, groups: next.groups }
+								byRows.set(rows, done)
+							}
+							const result = done.rows ? withRows(out, done.rows, done.groups) : out
+							byProps.set(out, { v: version, hide, result })
+							return result
 						} catch {
 							return out
 						}
