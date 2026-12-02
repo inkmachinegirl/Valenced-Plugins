@@ -1,7 +1,7 @@
 import { Dispatcher } from '@valenced/discord/common/flux'
 import { Stores } from '@valenced/discord/flux'
 import { callNativeMethod } from '@valenced/modules/native'
-import { discordImage, lookUpCover } from './cover'
+import { appLogo, discordImage, lookUpCover, splitTitle } from './cover'
 
 /**
  * Now Playing Status's engine: reads what the phone plays (this plugin's native half, or Media
@@ -165,7 +165,8 @@ export function buildActivity(s: Settings, m: Media, now = Date.now()): any {
 	// needs Spotify linked and playing on a computer) and drops it otherwise, so never use exactly
 	// that name.
 	const label = (m.app || m.pkg || 'Music').trim()
-	const appName = /^spotify$/i.test(label) ? 'Spotify on phone' : label
+	// A word joiner after it: looks the same, but isn't taken for Discord's own Spotify.
+	const appName = /^spotify$/i.test(label) ? `${label}\u2060` : label
 	const activity: any = {
 		name: appName,
 		type: ACTIVITY_TYPE[kind],
@@ -222,6 +223,7 @@ let lastSent = 0
 let pending: ReturnType<typeof setTimeout> | undefined
 let coverFor = ''
 let coverId: string | undefined
+let logoId: string | undefined
 
 /** Without timestamps, and the start rounded, so normal progress doesn't count as a change. */
 function keyOf(a: any): string {
@@ -256,22 +258,42 @@ async function withCover(s: Settings, m: Media, activity: any) {
 	if (want !== coverFor) {
 		coverFor = want
 		coverId = undefined
+		logoId = undefined
 		let url = m.artUrl.startsWith('https://') ? m.artUrl : ''
 		let from = 'the player'
-		if (!url && m.artist) {
-			url = await lookUpCover(m.artist, m.title, m.album)
+		if (!url) {
+			// Video titles like "Artist - Song (Official Video)": the player's artist is the uploader.
+			const split = splitTitle(m.title)
+			if (split) url = await lookUpCover(split.artist, split.song, '')
+			if (!url && m.artist) url = await lookUpCover(m.artist, m.title, m.album)
 			from = 'iTunes'
 		}
-		if (!url) update({ coverNote: 'No cover found' })
-		else {
+		if (url) {
 			const r = await discordImage(activity.application_id, url)
 			coverId = r.id
-			update({ coverNote: r.id ? `Cover from ${from}` : `No cover: ${r.error}` })
 			if (r.error) log(`Cover: ${r.error}`, true)
 		}
+		const logo = appLogo(m.pkg, m.app)
+		if (logo) {
+			const r = await discordImage(activity.application_id, logo)
+			logoId = r.id
+			if (r.error) log(`App logo: ${r.error}`, true)
+		}
+		update({
+			coverNote: coverId
+				? `Cover from ${from}${logoId ? ', app logo as the badge' : ''}`
+				: logoId
+					? 'No cover found: showing the app logo'
+					: 'No cover found',
+		})
 		if (coverFor !== want) return activity
 	}
-	if (coverId) activity.assets = m.album ? { large_image: coverId, large_text: m.album.slice(0, 128) } : { large_image: coverId }
+	const appText = (m.app || m.pkg).slice(0, 128)
+	if (coverId) {
+		activity.assets = { large_image: coverId }
+		if (m.album) activity.assets.large_text = fit(m.album)
+		if (logoId) Object.assign(activity.assets, { small_image: logoId, small_text: fit(appText) })
+	} else if (logoId) activity.assets = { large_image: logoId, large_text: fit(appText) }
 	return activity
 }
 

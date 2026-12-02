@@ -74,7 +74,9 @@ const found = new Map<string, string>()
 /** A cover link from the iTunes search, for players that don't give one ('' when none). */
 export async function lookUpCover(artist: string, title: string, album: string): Promise<string> {
 	const lead = artist.split(/\s*(?:•|·|;|\/|,|&|\bfeat\.?|\bft\.?|\bx\b)\s*/i)[0]?.trim() || artist
-	const song = title.replace(/\s*[([][^)\]]*(?:feat|ft\.|remaster|version|edit|mix)[^)\]]*[)\]]/gi, '').trim()
+	const song = title
+		.replace(/\s*[([][^)\]]*(?:feat|ft\.|remaster|version|edit|mix|official|video|lyric|audio|visuali[sz]er|\bhd\b|\b4k\b|\bmv\b)[^)\]]*[)\]]/gi, '')
+		.trim()
 	const term = `${lead} ${album || song}`.trim()
 	if (!lead || !term) return ''
 	if (found.has(term)) return found.get(term)!
@@ -94,4 +96,42 @@ export async function lookUpCover(artist: string, title: string, album: string):
 	if (found.size >= LIMIT) found.clear()
 	found.set(term, url)
 	return url
+}
+
+/**
+ * "Artist - Song" from a video title ("ATB & Armin van Buuren - Vice Versa (Official Video)"),
+ * where the player's artist is only the uploader. Undefined when the title isn't like that.
+ */
+export function splitTitle(title: string): { artist: string; song: string } | undefined {
+	const m = /^(.+?)\s+[-–—]\s+(.+)$/.exec(title.trim())
+	if (!m) return undefined
+	return { artist: m[1].trim(), song: m[2].trim() }
+}
+
+/** Sites whose logo stands for an app (package or name), most specific first. */
+const SITES: [RegExp, string][] = [
+	[/youtube.*music|apps\.youtube\.music|\bytmusic/i, 'music.youtube.com'],
+	[/youtube|revanced|morphe|newpipe|vanced|libretube|grayjay/i, 'youtube.com'],
+	[/spotify/i, 'open.spotify.com'],
+	[/soundcloud/i, 'soundcloud.com'],
+	[/deezer/i, 'deezer.com'],
+	[/apple.*music|com\.apple\.android\.music/i, 'music.apple.com'],
+	[/tidal/i, 'tidal.com'],
+	[/amazon.*music|amazonmp3/i, 'music.amazon.com'],
+	[/pandora/i, 'pandora.com'],
+	[/audiomack/i, 'audiomack.com'],
+	[/bandcamp/i, 'bandcamp.com'],
+	[/netflix/i, 'netflix.com'],
+	[/twitch/i, 'twitch.tv'],
+	[/tiktok|musically/i, 'tiktok.com'],
+	[/crunchyroll/i, 'crunchyroll.com'],
+	[/vlc|videolan/i, 'videolan.org'],
+	[/poweramp|maxmpz/i, 'powerampapp.com'],
+]
+
+/** A logo link for the app (Google's public site-icon service), or '' for apps it doesn't know. */
+export function appLogo(pkg: string, app: string): string {
+	const both = `${pkg} ${app}`
+	const site = SITES.find(([re]) => re.test(both))?.[1]
+	return site ? `https://www.google.com/s2/favicons?domain=${site}&sz=256` : ''
 }
