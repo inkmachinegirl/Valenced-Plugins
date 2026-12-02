@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Satou's plugins ✿ for Valenced</title>
+<meta name="description" content="Small, careful plugins and themes for Valenced (Discord on Android) by Satou.">
+<meta name="theme-color" content="#f4effd" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b1624" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🪻</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="sky" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<main>
+  <header class="hello" id="top">
+    <p class="kicker">🪻 plugins for <a href="https://valenced.app" target="_blank" rel="noopener">Valenced</a></p>
+    <h1>Satou's<br><span>little plugins</span></h1>
+    <p class="lede">Small fixes and extras for Discord on your phone. Free, open source, and made one at a time.</p>
+
+    <div class="ticket">
+      <div class="ticket-text">
+        <small>repository link</small>
+        <code id="repo-url">https://inkmachinegirl.github.io/Valenced-Plugins/index.json</code>
+      </div>
+      <button class="copy" id="copy-repo" type="button">copy</button>
+    </div>
+    <p class="hint">Paste it in <b>Settings › Plugins › Advanced › Repository URL</b>, and they all show up in Valenced.</p>
+
+    <p class="counts" id="counts">&nbsp;</p>
+  </header>
+
+  <section id="plugins" class="shelf">
+    <div class="shelf-head">
+      <h2>the shelf</h2>
+      <label class="search">
+        <span aria-hidden="true">⌕</span>
+        <input id="q" type="search" placeholder="look for something…" autocomplete="off" spellcheck="false">
+      </label>
+    </div>
+    <div class="tapes" id="tapes" role="tablist" aria-label="categories"></div>
+    <ul class="list" id="list" aria-live="polite">
+      <li class="loading">opening the shelf…</li>
+    </ul>
+  </section>
+
+  <section id="how" class="how">
+    <h2>how to add them</h2>
+    <ol class="steps">
+      <li><b>Copy the link</b> from the ticket at the top.</li>
+      <li>In Discord, open <b>Settings › Plugins › Advanced</b> and paste it in <b>Repository URL</b>.</li>
+      <li>Find a plugin in the list, install it and <b>switch it on</b>. Updates arrive by themselves.</li>
+    </ol>
+    <p class="aside">Only want one? Each plugin below has a <b>zip</b>: in <b>Settings › Valenced › Plugins</b>, tap the gear, then <b>Install from file</b>.</p>
+  </section>
+
+  <section id="log" class="log" hidden>
+    <h2>lately</h2>
+    <ul class="timeline" id="timeline"></ul>
+  </section>
+
+  <footer>
+    <p>made with <span class="heart">♡</span> by Satou</p>
+    <p class="links">
+      <a href="https://github.com/inkmachinegirl/Valenced-Plugins" target="_blank" rel="noopener">source</a>
+      <a href="https://github.com/inkmachinegirl/Valenced-Plugins/issues/new" target="_blank" rel="noopener">tell me something broke</a>
+      <a href="https://github.com/inkmachinegirl/Valenced-Plugins/issues/new?title=Idea%3A%20" target="_blank" rel="noopener">wish for a plugin</a>
+    </p>
+  </footer>
+</main>
+
+<nav class="dock" aria-label="sections">
+  <a href="#plugins" data-sec="plugins"><span>✿</span>plugins</a>
+  <a href="#how" data-sec="how"><span>☁</span>how to</a>
+  <a href="#log" data-sec="log" id="dock-log" hidden><span>✎</span>lately</a>
+  <a href="#top" data-sec="top"><span>↑</span>top</a>
+</nav>
+
+<div class="toast" id="toast" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>
