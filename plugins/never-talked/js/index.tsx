@@ -1,3 +1,4 @@
+import { Dispatcher } from '@valenced/discord/common/flux'
 import { Design } from '@valenced/discord/design'
 import { Stores } from '@valenced/discord/flux'
 import { instead } from '@valenced/patcher'
@@ -19,29 +20,42 @@ interface Settings {
 	answers: Record<string, [0 | 1, number]>
 	/** Servers where never-talked people are hidden from the member list. */
 	hideGuilds: string[]
+	/** In those servers only people known to have talked are shown (not checked yet: hidden too). */
+	onlyTalked: boolean
 }
-const DEFAULTS: Settings = { answers: {}, hideGuilds: [] }
+const DEFAULTS: Settings = { answers: {}, hideGuilds: [], onlyTalked: true }
 let storage: any
 let answers: Record<string, [0 | 1, number]> = {}
 let hideGuilds = new Set<string>()
+let onlyTalked = true
 let version = 0
+/** Servers whose messages teach who talked: hidden ones and member lists opened this session. */
+const learnGuilds = new Set<string>()
+const scannedChannels = new Set<string>()
+
+const settingsNow = (): Settings => ({
+	...DEFAULTS,
+	...(storage?.cache ?? {}),
+	answers,
+	hideGuilds: [...hideGuilds],
+	onlyTalked,
+})
+
+/** Answers kept at most (the oldest go first), so busy servers don't fill the storage. */
+const MAX_ANSWERS = 15000
 
 let saveTimer: any
 const save = () => {
 	clearTimeout(saveTimer)
-	saveTimer = setTimeout(
-		() =>
-			storage?.set?.(
-				{
-					...DEFAULTS,
-					...(storage?.cache ?? {}),
-					answers,
-					hideGuilds: [...hideGuilds],
-				},
-				true,
-			),
-		5000,
-	)
+	saveTimer = setTimeout(() => {
+		const keys = Object.keys(answers)
+		if (keys.length > MAX_ANSWERS) {
+			keys.sort((x, y) => answers[x]![1] - answers[y]![1])
+			for (const k of keys.slice(0, keys.length - MAX_ANSWERS * 0.8))
+				delete answers[k]
+		}
+		storage?.set?.(settingsNow(), true)
+	}, 5000)
 }
 
 let redrawTimer: any
@@ -58,15 +72,78 @@ const redraw = () => {
 const checker = () => current
 let current: ReturnType<typeof createChecker> | undefined
 
-/** For other plugins (Blocked Messages Toggle's eye menu). */
+/** For other plugins (Chat Filters' eye menu). */
 const api = {
 	isHidden: (guildId: string) => hideGuilds.has(guildId),
 	setHidden(guildId: string, on: boolean) {
-		if (on) hideGuilds.add(guildId)
-		else hideGuilds.delete(guildId)
+		if (on) {
+			hideGuilds.add(guildId)
+			learnGuilds.add(guildId)
+		} else hideGuilds.delete(guildId)
 		save()
 		redraw()
 	},
+}
+
+const guildOf = (channelId: unknown): string => {
+	try {
+		return String(S().ChannelStore?.getChannel?.(channelId)?.guild_id ?? '')
+	} catch {
+		return ''
+	}
+}
+
+/** Marks a message's author as someone who talked in its server (where it's worth remembering). */
+function learn(message: any, guildId: string): boolean {
+	const userId = message?.author?.id
+	if (userId == null || message?.webhook_id) return false
+	if (!guildId || !learnGuilds.has(guildId)) return false
+	return !!current?.talked(guildId, String(userId))
+}
+
+/** Actions carrying messages: new ones, chats opened, your own searches. */
+const LEARN_FROM = [
+	'MESSAGE_CREATE',
+	'LOAD_MESSAGES_SUCCESS',
+	'SEARCH_MESSAGES_SUCCESS',
+	'SEARCH_FINISH',
+]
+function learnFromAction(action: any) {
+	try {
+		let learned = false
+		const walk = (m: any) => {
+			if (Array.isArray(m)) for (const x of m) walk(x)
+			else if (
+				m &&
+				learn(
+					m,
+					String(
+						action?.guildId ??
+							m.guild_id ??
+							guildOf(m.channel_id ?? action?.channelId),
+					),
+				)
+			)
+				learned = true
+		}
+		walk(action?.message)
+		walk(action?.messages)
+		if (learned) redraw()
+	} catch {}
+}
+
+/** The messages already loaded in the chat whose member list opened (once per channel). */
+function learnFromChannel(channelId: unknown) {
+	if (channelId == null || scannedChannels.has(String(channelId))) return
+	scannedChannels.add(String(channelId))
+	try {
+		const messages = S().MessageStore?.getMessages?.(channelId)
+		const list: any[] = messages?.toArray?.() ?? messages?._array ?? []
+		const guildId = guildOf(channelId)
+		let learned = false
+		for (const m of list) if (learn(m, guildId)) learned = true
+		if (learned) redraw()
+	} catch {}
 }
 
 /**
@@ -75,24 +152,27 @@ const api = {
  */
 interface Done {
 	v: number
-	hide: boolean
+	/** 'off', 'never' (never-talked hidden) or 'talked' (only people who talked shown). */
+	mode: string
 	/** Our rows and groups, or undefined when Discord's are used unchanged. */
 	rows?: any[]
 	groups?: any
 }
 const byRows = new WeakMap<object, Done>()
-const byProps = new WeakMap<object, { v: number; hide: boolean; result: any }>()
+const byProps = new WeakMap<object, { v: number; mode: string; result: any }>()
 
 function SettingsPage() {
-	const { TableRowGroup, TableRow } = Design as any
+	const { TableRowGroup, TableRow, TableSwitchRow } = Design as any
 	const [, tick] = useState(0)
+	const [strict, setStrict] = useState(onlyTalked)
 	const never = Object.values(answers).filter(a => a[0] === 0).length
+	const talked = Object.keys(answers).length - never
 	return (
 		<ScrollView contentContainerStyle={{ padding: 16 }}>
 			<TableRowGroup title="How it works">
 				<TableRow
 					label="People you see in member lists are checked"
-					subLabel="One message search every few seconds (like typing from: them), people on your screen first. Answers are kept: talked for good, never talked for a week"
+					subLabel="A message search for up to 10 people at once (like from: them), people on your screen first. Messages Discord loads (chats you open, new messages) count too, without any search. Answers are kept: talked for good, never talked for a week"
 				/>
 				<TableRow
 					label={'"Never talked here" under their name'}
@@ -106,11 +186,26 @@ function SettingsPage() {
 					label="Hide them in a server"
 					subLabel="Chat Filters' eye menu on the member list has a switch for it"
 				/>
+				<TableSwitchRow
+					label="Where hidden: only people who talked"
+					subLabel={
+						strict
+							? 'The list shows only people known to have talked, and fills in as they are checked'
+							: 'Off: only people known to have never talked are hidden, the rest stay while being checked'
+					}
+					value={strict}
+					onValueChange={(v: boolean) => {
+						onlyTalked = v
+						setStrict(v)
+						save()
+						redraw()
+					}}
+				/>
 			</TableRowGroup>
 			<TableRowGroup title="Status">
 				<TableRow
-					label="Checked so far"
-					subLabel={`${Object.keys(answers).length} people · ${never} never talked · ${checkStatus.searched} searches this session · ${checkStatus.waitingFor} waiting`}
+					label="Known so far"
+					subLabel={`${talked} talked · ${never} never talked · ${checkStatus.searched} searches and ${checkStatus.fromMessages} from messages this session · ${checkStatus.waitingFor} waiting`}
 				/>
 				{checkStatus.lastError ? (
 					<TableRow
@@ -136,9 +231,13 @@ export default plugin({
 	jsonStorage: { load: true, default: DEFAULTS },
 	start({ cleanup, jsonStorage }: any) {
 		storage = jsonStorage
-		const s = { ...DEFAULTS, ...(jsonStorage?.cache ?? {}) }
+		const s: Settings = { ...DEFAULTS, ...(jsonStorage?.cache ?? {}) }
 		answers = { ...s.answers }
 		hideGuilds = new Set(s.hideGuilds)
+		onlyTalked = s.onlyTalked !== false
+		learnGuilds.clear()
+		scannedChannels.clear()
+		for (const g of hideGuilds) learnGuilds.add(g)
 		current = createChecker(
 			{
 				get: key => {
@@ -154,6 +253,13 @@ export default plugin({
 		)
 		;(globalThis as any).__neverTalked = api
 
+		// Messages Discord loads anyway: their authors talked, no search needed.
+		for (const type of LEARN_FROM)
+			try {
+				;(Dispatcher as any).subscribe(type, learnFromAction)
+				cleanup(() => (Dispatcher as any).unsubscribe(type, learnFromAction))
+			} catch {}
+
 		const store = S().ChannelMemberStore
 		if (typeof store?.getProps === 'function')
 			cleanup(
@@ -166,30 +272,41 @@ export default plugin({
 							const guildId = String(args[0] ?? '')
 							const rows = out?.rows
 							if (!guildId || !Array.isArray(rows)) return out
-							const hide = hideGuilds.has(guildId)
+							learnGuilds.add(guildId)
+							learnFromChannel(args[1])
+							const mode = !hideGuilds.has(guildId)
+								? 'off'
+								: onlyTalked
+									? 'talked'
+									: 'never'
 							const same = byProps.get(out)
-							if (same && same.v === version && same.hide === hide)
+							if (same && same.v === version && same.mode === mode)
 								return same.result
 							let done = byRows.get(rows)
-							if (!done || done.v !== version || done.hide !== hide) {
+							if (!done || done.v !== version || done.mode !== mode) {
 								const c = checker()
-								const next = rework(
-									out,
-									guildId,
-									uid => c?.answer(guildId, uid),
-									hide,
-									uid => c?.seen(guildId, uid),
-								)
+								const me = String(S().UserStore?.getCurrentUser?.()?.id ?? '')
+								const drop =
+									mode === 'off'
+										? undefined
+										: (uid: string) => {
+												const a = c?.answer(guildId, uid)
+												// You always stay in the list.
+												if (mode === 'talked')
+													return a !== 'talked' && uid !== me
+												return a === 'never'
+											}
+								const next = rework(out, drop, uid => c?.seen(guildId, uid))
 								done =
 									next === out
-										? { v: version, hide }
-										: { v: version, hide, rows: next.rows, groups: next.groups }
+										? { v: version, mode }
+										: { v: version, mode, rows: next.rows, groups: next.groups }
 								byRows.set(rows, done)
 							}
 							const result = done.rows
 								? withRows(out, done.rows, done.groups)
 								: out
-							byProps.set(out, { v: version, hide, result })
+							byProps.set(out, { v: version, mode, result })
 							return result
 						} catch {
 							return out
@@ -236,18 +353,11 @@ export default plugin({
 		cleanup(() => {
 			current?.stop()
 			current = undefined
-			delete (globalThis as any).__neverTalked
+			;(globalThis as any).__neverTalked = undefined
 			clearTimeout(saveTimer)
-			storage?.set?.(
-				{
-					...DEFAULTS,
-					...(storage?.cache ?? {}),
-					answers,
-					hideGuilds: [...hideGuilds],
-				},
-				true,
-			)
+			storage?.set?.(settingsNow(), true)
 			storage = undefined
+			learnGuilds.clear()
 			redraw()
 		})
 	},

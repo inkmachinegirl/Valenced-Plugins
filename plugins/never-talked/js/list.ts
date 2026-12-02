@@ -2,7 +2,7 @@
  * The member list's data (ChannelMemberStore.getProps, Discord 356): `rows` with GROUP headers and
  * MEMBER rows (gaps for people not loaded yet), and `groups` with each header's row `index` and
  * member `count`; the list reads member i of group g at rows[groups[g].index + 1 + i]. Where
- * never-talked people are hidden, their rows are dropped and the groups re-indexed and recounted.
+ * people are hidden, their rows are dropped and the groups re-indexed and recounted.
  * Otherwise the data is left exactly as it is (the label is drawn by the row, see index.tsx).
  */
 
@@ -52,15 +52,15 @@ const isMember = (row: any) =>
 	row.user?.id != null
 
 /**
- * Marks (or, where hidden, drops) never-talked members. Discord's list is loaded in pieces and
- * keeps gaps for people not loaded yet; those, and every row that isn't a loaded member, are kept
- * exactly as they are (gaps stay gaps), as the list breaks on anything else in their place.
+ * Drops the loaded members `drop` says (people who never talked, or everyone not known to have
+ * talked). Discord's list is loaded in pieces and keeps gaps for people not loaded yet; those,
+ * and every row that isn't a loaded member, are kept exactly as they are (gaps stay gaps), as
+ * the list breaks on anything else in their place. Without `drop`, Discord's data is untouched
+ * (the row draws the label). `seen` is told about every loaded member, to be checked.
  */
 export function rework(
 	props: any,
-	guildId: string,
-	answer: (userId: string) => Answer,
-	hide: boolean,
+	drop: ((userId: string) => boolean) | undefined,
 	seen: (userId: string) => void,
 ): any {
 	const rows: any[] = props?.rows
@@ -72,12 +72,9 @@ export function rework(
 		if (!isMember(row)) continue
 		const uid = String(row.user.id)
 		seen(uid)
-		if (answer(uid) === 'never') never.add(i)
+		if (drop?.(uid)) never.add(i)
 	}
 	if (!never.size) return props
-
-	// Not hidden: Discord's data untouched (the row draws the label).
-	if (!hide) return props
 
 	// Hidden: drop those rows and move later indexes down, gaps kept as gaps.
 	const groups: any[] = props?.groups
