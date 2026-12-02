@@ -1800,7 +1800,7 @@
       "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
       "icon": "ChatXIcon",
       "channels": {
-        "latest": "1.0.2"
+        "latest": "1.1.0"
       },
       "versions": {
         "1.0.0": {
@@ -1833,6 +1833,19 @@
           "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.never-talked@1.0.2.zip",
           "sha256": "d12519fbe41907e73e696c9cdebbcca57f994f268119dd61e72701c956c131ed",
           "size": 3196,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.1.0": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.never-talked@1.1.0.zip",
+          "sha256": "b13bc58deca688002038649055e9c27a801f5762672ef8bf347c79dbb0867131",
+          "size": 3499,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
