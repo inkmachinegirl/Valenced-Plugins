@@ -46,27 +46,66 @@ function assetHelper(): any {
 
 const LIMIT = 128
 const ids = new Map<string, string>()
-const refused = new Map<string, number>()
-const RETRY_REFUSED_MS = 5 * 60_000
+const refused = new Set<string>()
 
-/** The Discord image id for an https cover link, or undefined. */
-export async function discordImage(appId: string, url: string): Promise<{ id?: string; error?: string }> {
-	if (!url.startsWith('https://')) return { error: 'cover is not a web link' }
+/**
+ * Asking Discord for an image id is a request to Discord's servers with your account, so it's
+ * kept rare: at most one every 2 minutes and 15 an hour, never again for an image Discord
+ * refused, and ids already known are remembered across restarts (see rememberedImages).
+ */
+const GAP_MS = 2 * 60_000
+const PER_HOUR = 15
+const HOUR_MS = 60 * 60_000
+let asked: number[] = []
+
+/** When the next Discord image request is allowed, or 0 for now. */
+export function nextImageSlot(now = Date.now()): number {
+	asked = asked.filter(t => now - t < HOUR_MS)
+	const last = asked[asked.length - 1]
+	const slot = Math.max(last ? last + GAP_MS : 0, asked.length >= PER_HOUR ? asked[0] + HOUR_MS : 0)
+	return slot > now ? slot : 0
+}
+
+/** Image ids already known (link -> id), to keep between restarts. */
+export function rememberedImages(): Record<string, string> {
+	return Object.fromEntries([...ids].slice(-100))
+}
+
+export function rememberImages(saved: Record<string, string> | undefined) {
+	for (const [url, id] of Object.entries(saved ?? {})) if (typeof id === 'string' && id) ids.set(url, id)
+}
+
+export interface Image {
+	id?: string
+	/** Not asked yet because of the limit: allowed from this time. */
+	waitUntil?: number
+	error?: string
+}
+
+/** The Discord image id for an https link: known, asked for (within the limit), or why not. */
+export async function discordImage(appId: string, url: string): Promise<Image> {
+	if (!url.startsWith('https://')) return { error: 'not a web link' }
 	const known = ids.get(url)
 	if (known) return { id: known }
-	if (Date.now() - (refused.get(url) ?? -Infinity) < RETRY_REFUSED_MS) return { error: 'Discord refused this image a moment ago' }
+	if (refused.has(url)) return { error: 'Discord refused this image, not asking again' }
 	const h = assetHelper()
 	if (typeof h?.fetchAssetIds !== 'function') return { error: "Discord's image helper wasn't found" }
+	const waitUntil = nextImageSlot()
+	if (waitUntil) return { waitUntil }
+	asked.push(Date.now())
 	try {
 		const [id] = (await h.fetchAssetIds(appId, [url])) ?? []
-		if (!id) return { error: 'Discord returned no image' }
-		if (ids.size >= LIMIT) ids.clear()
+		if (!id) {
+			refused.add(url)
+			return { error: 'Discord returned no image' }
+		}
+		if (ids.size >= LIMIT) ids.delete(ids.keys().next().value!)
 		ids.set(url, id)
 		return { id }
 	} catch (e: any) {
 		if (refused.size >= LIMIT) refused.clear()
-		refused.set(url, Date.now())
-		return { error: `Discord refused the cover${e?.status ? ` (HTTP ${e.status})` : ''}` }
+		refused.add(url)
+		return { error: `Discord refused the image${e?.status ? ` (HTTP ${e.status})` : ''}` }
 	}
 }
 

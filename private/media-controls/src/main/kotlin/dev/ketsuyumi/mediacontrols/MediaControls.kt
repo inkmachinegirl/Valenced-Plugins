@@ -15,6 +15,7 @@ import android.view.KeyEvent
 import app.valenced.plugins.plugin
 import app.valenced.xposed.api.callJSMethod
 import app.valenced.xposed.api.registerNativeMethod
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -58,7 +59,7 @@ private val MEDIA_KEYS = mapOf(
 /** Tells JavaScript a new state arrived, so it doesn't have to poll. Set while the plugin runs. */
 @Volatile private var onChange: (() -> Unit)? = null
 @Volatile private var pushPending = false
-private val pushScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+private val pushScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, _ -> })
 
 /**
  * Discord's application context. Normally set in [mediaControls]' start through withAppContext;
@@ -70,7 +71,7 @@ private fun context(): Context? {
     val app = runCatching {
         Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null) as? Context
     }.getOrNull() ?: return null
-    attach(app)
+    runCatching { attach(app) }
     return app
 }
 
@@ -80,15 +81,20 @@ private fun attach(context: Context) {
     appContext = app
     if (receiver == null) {
         val listener = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) = onState(intent)
+            // Never let a bad message from outside throw here: it would close Discord.
+            override fun onReceive(context: Context, intent: Intent) {
+                runCatching { onState(intent) }
+            }
         }
         val filter = IntentFilter(ACTION_STATE)
-        if (Build.VERSION.SDK_INT >= 33) {
-            app.registerReceiver(listener, filter, SEND_PERMISSION, null, Context.RECEIVER_EXPORTED)
-        } else {
-            app.registerReceiver(listener, filter, SEND_PERMISSION, null)
-        }
-        receiver = listener
+        val registered = runCatching {
+            if (Build.VERSION.SDK_INT >= 33) {
+                app.registerReceiver(listener, filter, SEND_PERMISSION, null, Context.RECEIVER_EXPORTED)
+            } else {
+                app.registerReceiver(listener, filter, SEND_PERMISSION, null)
+            }
+        }.isSuccess
+        if (registered) receiver = listener
     }
     sendCommand("hello")
 }
@@ -110,7 +116,7 @@ private fun sendCommand(command: String, position: Long = 0L): Boolean {
         lastRoute = "envelope"
     } else {
         // Before the first state (e.g. the very first hello): a plain implicit broadcast.
-        context.sendBroadcast(Intent(ACTION_COMMAND).putExtras(extras))
+        if (runCatching { context.sendBroadcast(Intent(ACTION_COMMAND).putExtras(extras)) }.isFailure) return false
         lastRoute = "broadcast"
     }
     if (command == "hello" || command == "request") helloAt = SystemClock.elapsedRealtime()
@@ -129,6 +135,7 @@ private fun pressKey(name: String?): Boolean {
 }
 
 private fun onState(intent: Intent) {
+    intent.extras?.size() // reads the whole message now, so a broken one fails here, not later
     lastState = intent
     @Suppress("DEPRECATION")
     val envelope: PendingIntent? = intent.getParcelableExtra("commandIntent")
@@ -198,7 +205,7 @@ private fun stateMap(): Map<String, Any?> {
  */
 val mediaControls = plugin {
     start {
-        withAppContext { context -> attach(context) }
+        withAppContext { context -> runCatching { attach(context) } }
 
         // Push: one JavaScript call per burst of updates (merged within 50 ms).
         onChange = {
@@ -212,14 +219,16 @@ val mediaControls = plugin {
             }
         }
 
-        registerNativeMethod("mediaControls.state") { stateMap() }
+        registerNativeMethod("mediaControls.state") {
+            runCatching { stateMap() }.getOrElse { mapOf("heard" to false, "sinceHello" to -1.0) }
+        }
         registerNativeMethod("mediaControls.art") { art }
-        registerNativeMethod("mediaControls.playing") { audio()?.isMusicActive == true }
-        registerNativeMethod("mediaControls.press") { args -> pressKey(args.firstOrNull() as? String) }
+        registerNativeMethod("mediaControls.playing") { runCatching { audio()?.isMusicActive == true }.getOrDefault(false) }
+        registerNativeMethod("mediaControls.press") { args -> runCatching { pressKey(args.firstOrNull() as? String) }.getOrDefault(false) }
         registerNativeMethod("mediaControls.command") { args ->
             val name = args.getOrNull(0) as? String ?: return@registerNativeMethod false
             val position = (args.getOrNull(1) as? Number)?.toLong() ?: 0L
-            sendCommand(name, position)
+            runCatching { sendCommand(name, position) }.getOrDefault(false)
         }
     }
 

@@ -39,7 +39,7 @@ private fun context(): Context? {
     val app = runCatching {
         Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null) as? Context
     }.getOrNull() ?: return null
-    attach(app)
+    runCatching { attach(app) }
     return app
 }
 
@@ -49,21 +49,27 @@ private fun attach(context: Context) {
     appContext = app
     if (receiver == null) {
         val listener = object : BroadcastReceiver() {
+            // Never let a bad message from outside throw here: it would close Discord.
             override fun onReceive(context: Context, intent: Intent) {
-                lastState = intent
-                @Suppress("DEPRECATION")
-                val envelope: PendingIntent? = intent.getParcelableExtra("commandIntent")
-                if (envelope != null) commandIntent = envelope
-                heardAt = SystemClock.elapsedRealtime()
+                runCatching {
+                    intent.extras?.size() // reads the whole message now, so a broken one fails here
+                    lastState = intent
+                    @Suppress("DEPRECATION")
+                    val envelope: PendingIntent? = intent.getParcelableExtra("commandIntent")
+                    if (envelope != null) commandIntent = envelope
+                    heardAt = SystemClock.elapsedRealtime()
+                }
             }
         }
         val filter = IntentFilter(ACTION_STATE)
-        if (Build.VERSION.SDK_INT >= 33) {
-            app.registerReceiver(listener, filter, SEND_PERMISSION, null, Context.RECEIVER_EXPORTED)
-        } else {
-            app.registerReceiver(listener, filter, SEND_PERMISSION, null)
-        }
-        receiver = listener
+        val registered = runCatching {
+            if (Build.VERSION.SDK_INT >= 33) {
+                app.registerReceiver(listener, filter, SEND_PERMISSION, null, Context.RECEIVER_EXPORTED)
+            } else {
+                app.registerReceiver(listener, filter, SEND_PERMISSION, null)
+            }
+        }.isSuccess
+        if (registered) receiver = listener
     }
     hello()
 }
@@ -77,7 +83,7 @@ private fun hello(command: String = "hello"): Boolean {
         .putExtra("from", context.packageName)
     val envelope = commandIntent
     val sent = envelope != null && runCatching { envelope.send(context, 0, extras) }.isSuccess
-    if (!sent) context.sendBroadcast(Intent(ACTION_COMMAND).putExtras(extras))
+    if (!sent && runCatching { context.sendBroadcast(Intent(ACTION_COMMAND).putExtras(extras)) }.isFailure) return false
     helloAt = SystemClock.elapsedRealtime()
     return true
 }
@@ -116,9 +122,13 @@ private fun stateMap(): Map<String, Any?> {
 
 val nowPlayingStatus = plugin {
     start {
-        withAppContext { context -> attach(context) }
-        registerNativeMethod("nowPlayingStatus.state") { stateMap() }
-        registerNativeMethod("nowPlayingStatus.hello") { hello(if ((it.firstOrNull() as? String) == "request") "request" else "hello") }
+        withAppContext { context -> runCatching { attach(context) } }
+        registerNativeMethod("nowPlayingStatus.state") {
+            runCatching { stateMap() }.getOrElse { mapOf("heard" to false, "sinceHello" to -1.0) }
+        }
+        registerNativeMethod("nowPlayingStatus.hello") {
+            runCatching { hello(if ((it.firstOrNull() as? String) == "request") "request" else "hello") }.getOrDefault(false)
+        }
     }
 
     stop {

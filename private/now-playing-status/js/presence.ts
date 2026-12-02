@@ -1,7 +1,7 @@
 import { Dispatcher } from '@valenced/discord/common/flux'
 import { Stores } from '@valenced/discord/flux'
 import { callNativeMethod } from '@valenced/modules/native'
-import { appLogo, discordImage, findCover } from './cover'
+import { appLogo, discordImage, findCover, rememberedImages, rememberImages } from './cover'
 
 /**
  * Now Playing Status's engine: reads what the phone plays (this plugin's native half, or Media
@@ -28,6 +28,8 @@ export interface Settings {
 	progress: boolean
 	cover: boolean
 	picture: Picture
+	/** Discord image ids already known (link -> id), so they aren't asked for again. */
+	images: Record<string, string>
 	/** Apps switched off (package names). */
 	off: string[]
 	/** Every app seen playing: package -> name. */
@@ -44,6 +46,7 @@ export const DEFAULTS: Settings = {
 	progress: true,
 	cover: true,
 	picture: 'cover',
+	images: {},
 	off: [],
 	seen: {},
 	appId: '',
@@ -278,28 +281,47 @@ async function withCover(s: Settings, m: Media, activity: any) {
 			if (unreachable.length) log(`Cover search: couldn't reach ${unreachable.join(', ')}`, !url)
 			if (!url && unreachable.length) retryAt = Date.now() + RETRY_MS
 		}
-		if (url) {
-			const r = await discordImage(activity.application_id, url)
-			coverId = r.id
-			if (r.error) {
-				log(`Cover: ${r.error}`, true)
-				retryAt = Date.now() + RETRY_MS
+		const logo = appLogo(m.pkg, m.app)
+		// The picture shown big first, as Discord image requests are limited.
+		const wanted: ['cover' | 'logo', string][] = (
+			s.picture === 'app' ? [['logo', logo], ['cover', url]] : [['cover', url], ['logo', logo]]
+		).filter(([, link]) => !!link) as any
+		let waitUntil = 0
+		const notes: Record<string, string> = {}
+		for (const [what, link] of wanted) {
+			const r = await discordImage(activity.application_id, link)
+			if (r.id) {
+				if (what === 'cover') coverId = r.id
+				else logoId = r.id
+			} else if (r.waitUntil) {
+				waitUntil = waitUntil ? Math.min(waitUntil, r.waitUntil) : r.waitUntil
+				notes[what] = `in ${Math.max(1, Math.round((r.waitUntil - Date.now()) / 60_000))} min`
+			} else if (r.error) {
+				notes[what] = r.error
+				log(`${what === 'cover' ? 'Cover' : 'App logo'}: ${r.error}`, true)
 			}
 		}
-		const logo = appLogo(m.pkg, m.app)
-		if (logo) {
-			const r = await discordImage(activity.application_id, logo)
-			logoId = r.id
-			if (r.error) log(`App logo: ${r.error}`, true)
-		}
+		if (waitUntil) {
+			retryAt = retryAt ? Math.min(retryAt, waitUntil) : waitUntil
+			save({ ...read(), images: rememberedImages() })
+		} else if (coverId || logoId) save({ ...read(), images: rememberedImages() })
 		const cover = coverId
 			? `Cover from ${from}`
-			: retryAt
-				? 'No cover yet: trying again in 30 s'
-				: 'No cover found anywhere'
-		update({
-			coverNote: `${cover} · ${logoId ? 'app logo ready' : logo ? "Discord didn't take the app logo" : 'no logo known for this app'}`,
-		})
+			: url && notes.cover?.startsWith('in ')
+				? `Cover from ${from} ${notes.cover} (Discord image requests are limited)`
+				: url
+					? `Cover from ${from}: ${notes.cover ?? 'not shown'}`
+					: retryAt
+						? 'No cover yet: searching again in 30 s'
+						: 'No cover found anywhere'
+		const badge = logoId
+			? 'app logo ready'
+			: logo
+				? notes.logo?.startsWith('in ')
+					? `app logo ${notes.logo}`
+					: "Discord didn't take the app logo"
+				: 'no logo known for this app'
+		update({ coverNote: `${cover} · ${badge}` })
 		if (coverFor !== want) return activity
 	}
 	const appText = (m.app || m.pkg).slice(0, 128)
@@ -407,6 +429,7 @@ async function run() {
 export function start(getSettings: () => Settings, setSettings: (s: Settings) => void) {
 	read = getSettings
 	save = setSettings
+	rememberImages(getSettings().images)
 	log('Started')
 	void run()
 	timer = setInterval(run, POLL_MS)
