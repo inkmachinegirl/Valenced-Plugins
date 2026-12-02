@@ -214,6 +214,13 @@ export function createChecker(store: Store, onAnswer: () => void) {
 			checkStatus.waitingFor = queue.length
 			schedule(GAP_MS)
 		},
+		/** People of that server waiting to be checked. */
+		waiting(guildId: string): number {
+			const prefix = `${guildId}:`
+			let n = 0
+			for (const k of queue) if (k.startsWith(prefix)) n++
+			return n
+		},
 		/** A message by them in that server was seen: they talked, no search needed. */
 		talked(guildId: string, userId: string): boolean {
 			const key = `${guildId}:${userId}`

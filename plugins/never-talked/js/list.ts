@@ -108,3 +108,68 @@ export function rework(
 		: groups
 	return withRows(props, out, nextGroups)
 }
+
+/** A member row remembered after Discord unloaded it: which group it was in and where. */
+export interface Kept {
+	row: any
+	group: string
+	at: number
+}
+const KEPT_MAX = 5000
+
+/**
+ * "Only people who talked": a list made of talkers alone, with no gaps. Discord only loads the
+ * part of a big member list near where you are, so every loaded member is remembered in `kept`
+ * (by user), and talkers stay listed after Discord unloads them; loaded rows are the freshest.
+ * Groups keep Discord's order and titles, with their counts and indexes for the new rows.
+ */
+export function onlyTalkers(
+	props: any,
+	kept: Map<string, Kept>,
+	isTalker: (userId: string) => boolean,
+	seen: (userId: string) => void,
+): any {
+	const rows: any[] = props?.rows
+	const groups: any[] = props?.groups
+	if (!Array.isArray(rows) || !Array.isArray(groups)) return props
+	const groupAt = (i: number) =>
+		groups.find(
+			g =>
+				typeof g?.index === 'number' &&
+				i > g.index &&
+				i <= g.index + (g.count ?? 0),
+		)?.id
+	for (let i = 0; i < rows.length; i++) {
+		if (!(i in rows) || !isMember(rows[i])) continue
+		const uid = String(rows[i].user.id)
+		seen(uid)
+		const group = groupAt(i)
+		if (group == null) continue
+		kept.delete(uid)
+		kept.set(uid, { row: rows[i], group: String(group), at: i })
+	}
+	while (kept.size > KEPT_MAX) kept.delete(kept.keys().next().value!)
+
+	const byGroup = new Map<string, Kept[]>()
+	for (const [uid, k] of kept)
+		if (isTalker(uid)) {
+			const list = byGroup.get(k.group) ?? []
+			list.push(k)
+			byGroup.set(k.group, list)
+		}
+	const out: any[] = []
+	const nextGroups = groups.map(g => {
+		const members = (byGroup.get(String(g?.id)) ?? []).sort(
+			(a, b) => a.at - b.at,
+		)
+		const index = out.length
+		out.push(
+			typeof g?.index === 'number' && rows[g.index]?.type === 'GROUP'
+				? rows[g.index]
+				: { type: 'GROUP', key: g?.id, id: g?.id },
+		)
+		for (const m of members) out.push(m.row)
+		return groupWith(g, { index, count: members.length })
+	})
+	return withRows(props, out, nextGroups)
+}

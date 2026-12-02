@@ -6,7 +6,9 @@ import { useState } from 'react'
 import { ScrollView } from 'react-native'
 import { checkStatus, createChecker } from './check'
 import { findModule } from './find'
-import { LABEL, rework, withRows } from './list'
+import { LABEL, onlyTalkers, rework, withRows } from './list'
+import { createWalker, walkStatus } from './walk'
+import type { Kept } from './list'
 
 const S = () => Stores as any
 
@@ -87,6 +89,9 @@ const redraw = () => {
 
 const checker = () => current
 let current: ReturnType<typeof createChecker> | undefined
+let walker: ReturnType<typeof createWalker> | undefined
+/** Member rows seen per server, so talkers stay listed after Discord unloads them. */
+const kept = new Map<string, Map<string, Kept>>()
 
 /** For other plugins (Chat Filters' eye menu). */
 const api = {
@@ -173,6 +178,8 @@ interface Done {
 	v: number
 	/** 'off', 'never' (never-talked hidden) or 'talked' (only people who talked shown). */
 	mode: string
+	/** Discord's list version it was made from. */
+	pv?: unknown
 	/** Our rows and groups, or undefined when Discord's are used unchanged. */
 	rows?: any[]
 	groups?: any
@@ -241,6 +248,12 @@ function SettingsPage() {
 				/>
 			</TableRowGroup>
 			<TableRowGroup title="Status">
+				{walkStatus.total ? (
+					<TableRow
+						label="Big member list"
+						subLabel={`Loaded and checked piece by piece: ${walkStatus.loadedUpTo} of ${walkStatus.total} rows`}
+					/>
+				) : null}
 				<TableRow
 					label="Known so far"
 					subLabel={`${talked} talked · ${never} never talked · ${checkStatus.searched} searches and ${checkStatus.fromMessages} from messages this session · ${checkStatus.waitingFor} waiting`}
@@ -291,6 +304,15 @@ export default plugin({
 			},
 			redraw,
 		)
+		walker = createWalker(
+			guildId => current?.waiting(guildId) ?? 0,
+			() => {
+				try {
+					S().ChannelMemberStore?.emitChange?.()
+				} catch {}
+			},
+		)
+		kept.clear()
 		;(globalThis as any).__neverTalked = api
 
 		// Messages Discord loads anyway: their authors talked, no search needed.
@@ -319,11 +341,25 @@ export default plugin({
 								: onlyTalked
 									? 'talked'
 									: 'never'
+							if (mode === 'talked')
+								walker?.open(
+									guildId,
+									String(
+										args[1] ?? S().SelectedChannelStore?.getChannelId?.() ?? '',
+									),
+									rows.length,
+								)
+							const pv = out?.version
 							const same = byProps.get(out)
 							if (same && same.v === version && same.mode === mode)
 								return same.result
 							let done = byRows.get(rows)
-							if (!done || done.v !== version || done.mode !== mode) {
+							if (
+								!done ||
+								done.v !== version ||
+								done.mode !== mode ||
+								done.pv !== pv
+							) {
 								const c = checker()
 								const me = String(S().UserStore?.getCurrentUser?.()?.id ?? '')
 								const drop =
@@ -336,11 +372,23 @@ export default plugin({
 													return a !== 'talked' && uid !== me
 												return a === 'never'
 											}
-								const next = rework(out, drop, uid => c?.seen(guildId, uid))
+								const seen = (uid: string) => c?.seen(guildId, uid)
+								let guildKept = kept.get(guildId)
+								if (!guildKept) kept.set(guildId, (guildKept = new Map()))
+								const next =
+									mode === 'talked'
+										? onlyTalkers(out, guildKept, uid => !drop!(uid), seen)
+										: rework(out, drop, seen)
 								done =
 									next === out
-										? { v: version, mode }
-										: { v: version, mode, rows: next.rows, groups: next.groups }
+										? { v: version, mode, pv }
+										: {
+												v: version,
+												mode,
+												pv,
+												rows: next.rows,
+												groups: next.groups,
+											}
 								byRows.set(rows, done)
 							}
 							const result = done.rows
@@ -393,6 +441,9 @@ export default plugin({
 		cleanup(() => {
 			current?.stop()
 			current = undefined
+			walker?.stop()
+			walker = undefined
+			kept.clear()
 			;(globalThis as any).__neverTalked = undefined
 			clearTimeout(saveTimer)
 			storage?.set?.(settingsNow(), true)
