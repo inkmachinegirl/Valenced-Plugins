@@ -20,7 +20,8 @@ import { findModule } from './find'
  * Results still marked ignored are handed out unmarked. Chats are left alone.
  */
 
-const SEARCH_SCREEN = 'modules/search/native/components/tabs/SearchTabsLayout.tsx'
+const SEARCH_SCREEN =
+	'modules/search/native/components/tabs/SearchTabsLayout.tsx'
 
 /** Inside a search dispatch or a search store read: nobody is ignored. */
 let inSearch = 0
@@ -60,8 +61,16 @@ function unmarked(m: any): any {
 			return m.set('ignored', false)
 		} catch {}
 	}
-	const copy = Object.create(Object.getPrototypeOf(m), Object.getOwnPropertyDescriptors(m))
-	Object.defineProperty(copy, 'ignored', { value: false, enumerable: true, configurable: true, writable: true })
+	const copy = Object.create(
+		Object.getPrototypeOf(m),
+		Object.getOwnPropertyDescriptors(m),
+	)
+	Object.defineProperty(copy, 'ignored', {
+		value: false,
+		enumerable: true,
+		configurable: true,
+		writable: true,
+	})
 	return copy
 }
 
@@ -115,7 +124,8 @@ function SettingsPage() {
 		const id = setInterval(() => tick(n => n + 1), 1000)
 		return () => clearInterval(id)
 	}, [])
-	const yes = (v: boolean, what: string) => (v ? `Hooked` : `Not found yet (${what})`)
+	const yes = (v: boolean, what: string) =>
+		v ? `Hooked` : `Not found yet (${what})`
 	return (
 		<ScrollView contentContainerStyle={{ padding: 16 }}>
 			<TableRowGroup title="How it works">
@@ -125,9 +135,21 @@ function SettingsPage() {
 				/>
 			</TableRowGroup>
 			<TableRowGroup title="Status">
-				<TableRow label="Ignored check" subLabel={yes(status.relationships, "Discord's relationships weren't found")} />
-				<TableRow label="Search results" subLabel={yes(status.store, 'search for something')} />
-				<TableRow label="Search screen" subLabel={yes(status.screen, 'open search')} />
+				<TableRow
+					label="Ignored check"
+					subLabel={yes(
+						status.relationships,
+						"Discord's relationships weren't found",
+					)}
+				/>
+				<TableRow
+					label="Search results"
+					subLabel={yes(status.store, 'search for something')}
+				/>
+				<TableRow
+					label="Search screen"
+					subLabel={yes(status.screen, 'open search')}
+				/>
 				<TableRow
 					label="This session"
 					subLabel={`${status.searches} searches · ${status.ignoredShown} ignored messages shown · ${screensOpen ? 'search open' : 'search closed'}`}
@@ -143,14 +165,19 @@ export default plugin({
 		if (typeof store?.isIgnored === 'function') {
 			status.relationships = true
 			cleanup(
-				instead(store, 'isIgnored', function (this: unknown, args: any[], orig: any) {
-					const ignored = Reflect.apply(orig, this, args)
-					if (!ignored) return false
-					if (inSearch > 0) return false
-					const id = args[0]
-					if (screensOpen > 0 && id != null && authors.has(String(id))) return false
-					return ignored
-				}),
+				instead(
+					store,
+					'isIgnored',
+					function (this: unknown, args: any[], orig: any) {
+						const ignored = Reflect.apply(orig, this, args)
+						if (!ignored) return false
+						if (inSearch > 0) return false
+						const id = args[0]
+						if (screensOpen > 0 && id != null && authors.has(String(id)))
+							return false
+						return ignored
+					},
+				),
 			)
 			realIgnored = (id: string) => {
 				const saved = inSearch
@@ -168,20 +195,25 @@ export default plugin({
 
 		// Results arriving: made as normal messages; their ignored authors remembered.
 		cleanup(
-			instead(Dispatcher as any, 'dispatch', function (this: unknown, args: any[], orig: any) {
-				const payload = args[0]
-				if (payload?.type !== 'SEARCH_FINISH') return Reflect.apply(orig, this, args)
-				try {
-					status.searches++
-					const next = new Set<string>()
-					eachMessage(payload.messages, m => {
-						const id = m?.author?.id
-						if (id != null && realIgnored(String(id))) next.add(String(id))
-					})
-					authors = next
-				} catch {}
-				return withSearch(() => Reflect.apply(orig, this, args))
-			}),
+			instead(
+				Dispatcher as any,
+				'dispatch',
+				function (this: unknown, args: any[], orig: any) {
+					const payload = args[0]
+					if (payload?.type !== 'SEARCH_FINISH')
+						return Reflect.apply(orig, this, args)
+					try {
+						status.searches++
+						const next = new Set<string>()
+						eachMessage(payload.messages, m => {
+							const id = m?.author?.id
+							if (id != null && realIgnored(String(id))) next.add(String(id))
+						})
+						authors = next
+					} catch {}
+					return withSearch(() => Reflect.apply(orig, this, args))
+				},
+			),
 		)
 
 		// The search store: read while nobody is ignored, and results handed out unmarked.
@@ -189,23 +221,45 @@ export default plugin({
 			getModules(
 				(withProps as any)('getSearchResults'),
 				(searchStore: any) => {
-					if (typeof searchStore?.getSearchResults !== 'function' || status.store) return
+					if (
+						typeof searchStore?.getSearchResults !== 'function' ||
+						status.store
+					)
+						return
 					status.store = true
 					cleanup(
-						instead(searchStore, 'getSearchResults', function (this: unknown, args: any[], orig: any) {
-							const res: any = withSearch(() => Reflect.apply(orig, this, args))
-							try {
-								if (Array.isArray(res)) return cleanResults(res)
-								if (res && typeof res === 'object' && Array.isArray(res.results)) {
-									const results = cleanResults(res.results)
-									if (results === res.results) return res
-									const copy = Object.create(Object.getPrototypeOf(res), Object.getOwnPropertyDescriptors(res))
-									Object.defineProperty(copy, 'results', { value: results, enumerable: true, configurable: true, writable: true })
-									return copy
-								}
-							} catch {}
-							return res
-						}),
+						instead(
+							searchStore,
+							'getSearchResults',
+							function (this: unknown, args: any[], orig: any) {
+								const res: any = withSearch(() =>
+									Reflect.apply(orig, this, args),
+								)
+								try {
+									if (Array.isArray(res)) return cleanResults(res)
+									if (
+										res &&
+										typeof res === 'object' &&
+										Array.isArray(res.results)
+									) {
+										const results = cleanResults(res.results)
+										if (results === res.results) return res
+										const copy = Object.create(
+											Object.getPrototypeOf(res),
+											Object.getOwnPropertyDescriptors(res),
+										)
+										Object.defineProperty(copy, 'results', {
+											value: results,
+											enumerable: true,
+											configurable: true,
+											writable: true,
+										})
+										return copy
+									}
+								} catch {}
+								return res
+							},
+						),
 					)
 				},
 				{ max: 1 } as any,
@@ -216,7 +270,12 @@ export default plugin({
 		cleanup(
 			findModule(SEARCH_SCREEN, [], (mod: any) => {
 				if (status.screen) return
-				const host = typeof mod?.default === 'function' ? mod : mod?.default?.type ? mod.default : undefined
+				const host =
+					typeof mod?.default === 'function'
+						? mod
+						: mod?.default?.type
+							? mod.default
+							: undefined
 				const key = typeof mod?.default === 'function' ? 'default' : 'type'
 				if (!host || typeof host[key] !== 'function') return
 				status.screen = true
