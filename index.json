@@ -3092,13 +3092,26 @@
       ],
       "icon": "ImageIcon",
       "channels": {
-        "latest": "1.0.0"
+        "latest": "1.1.0"
       },
       "versions": {
         "1.0.0": {
           "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.tweet-to-gif@1.0.0.zip",
           "sha256": "efe10e5268a5365bf58d5e726f9986c0170d2f92500d37edfd15c04f6b52b556",
           "size": 14805,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.1.0": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.tweet-to-gif@1.1.0.zip",
+          "sha256": "9141624dff14ed34c3de0110230a59142b81c36cc054e1df41fcc636a26822f9",
+          "size": 14827,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
