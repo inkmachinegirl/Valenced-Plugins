@@ -2317,6 +2317,30 @@
         }
       }
     },
+    "dev.ketsuyumi.search-ignored": {
+      "name": "Search Ignored",
+      "description": "Discord's message search shows messages from people you ignored too, instead of hiding them. Only in search: your chats keep hiding them.",
+      "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+      "icon": "EyeIcon",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.search-ignored@1.0.0.zip",
+          "sha256": "65c22336bab8a868efc807c51d62296b9c3803edfb52151d819ec303bd973b9c",
+          "size": 2348,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
     "dev.ketsuyumi.shop-browser": {
       "name": "Shop Browser",
       "description": "The Discord Shop like on desktop: a Featured | Browse switch in the Shop with Browse sections, Sort by, and a filter panel (item type, Orbs eligible, collabs, owned, colour, theme). Nameplates show as long bars, effects and frames big.",
