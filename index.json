@@ -3,6 +3,30 @@
   "name": "Valenced Plugins by Satou",
   "description": "Plugins for Valenced.",
   "plugins": {
+    "dev.ketsuyumi.activity-per-server": {
+      "name": "Activity Per Server",
+      "description": "Choose which servers see your activity (games, Spotify, what you're doing): a switch per server, Hide everywhere / Share everywhere, and new servers hidden by default. It's Discord's own per-server setting, so it really applies.",
+      "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+      "icon": "GameControllerIcon",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.activity-per-server@1.0.0.zip",
+          "sha256": "df34f20bd9af16dbed52d91f4be71b68992ecb40ea148fad6aaf1a6e05f680cd",
+          "size": 3153,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
     "dev.ketsuyumi.ao3-reader": {
       "name": "AO3 Reader",
       "description": "Read AO3 works inside Discord, made for phones: AO3 links open in a clean reader with text size, spacing, serif/sans and themes (sepia, dark, AMOLED black), a chapter list, and your place saved in a library.",
