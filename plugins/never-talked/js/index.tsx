@@ -92,7 +92,7 @@ function SettingsPage() {
 			<TableRowGroup title="How it works">
 				<TableRow
 					label="People you see in member lists are checked"
-					subLabel="One message search every few seconds (like typing from: them), only for people shown, newest first. Answers are kept: talked for good, never talked for a week"
+					subLabel="One message search every few seconds (like typing from: them), people on your screen first. Answers are kept: talked for good, never talked for a week"
 				/>
 				<TableRow
 					label={'"Never talked here" under their name'}
@@ -213,6 +213,9 @@ export default plugin({
 							const p = args[0]
 							const guildId = p?.guildId
 							const userId = p?.user?.id
+							// Drawn now, so on screen: checked before everyone else.
+							if (guildId && userId)
+								current?.seen(String(guildId), String(userId), true)
 							if (
 								guildId &&
 								userId &&
