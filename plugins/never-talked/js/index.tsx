@@ -121,7 +121,7 @@ const guildOf = (channelId: unknown): string => {
 function learn(message: any, guildId: string): boolean {
 	const userId = message?.author?.id
 	if (userId == null || message?.webhook_id) return false
-	if (!guildId || !learnGuilds.has(guildId)) return false
+	if (!guildId || !(learnGuilds.has(guildId) || hiddenIn(guildId))) return false
 	return !!current?.talked(guildId, String(userId))
 }
 
@@ -199,7 +199,7 @@ function SettingsPage() {
 			<TableRowGroup title="How it works">
 				<TableRow
 					label="People you see in member lists are checked"
-					subLabel="A message search for up to 10 people at once (like from: them), people on your screen first. Messages Discord loads (chats you open, new messages) count too, without any search. Answers are kept: talked for good, never talked for a week"
+					subLabel="A message search for up to 10 people at once (like from: them), people on your screen first. Messages Discord loads (chats you open, new messages) count too, without any search. Answers are kept: talked for good, never talked for a month"
 				/>
 				<TableRow
 					label={'"Never talked here" under their name'}

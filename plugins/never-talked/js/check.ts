@@ -7,7 +7,7 @@ import type { Answer } from './list'
  * several people at once (what "from: A from: B …" does: Discord sends author_id once per
  * person). No results: none of them ever talked. Otherwise everyone whose message is in the
  * results talked, and the rest are asked again without them. One search at a time, a few
- * seconds apart with some randomness. Answers are kept: "talked" for good, "never" for a week.
+ * seconds apart with some randomness. Answers are kept: "talked" for good, "never" for a month (their first message seen makes them "talked" sooner).
  *
  * Messages Discord loads anyway (chats you open, new messages, your searches) also count as
  * "talked", with no search at all (see `talked`).
@@ -15,7 +15,7 @@ import type { Answer } from './list'
 
 const GAP_MS = 3000
 const JITTER_MS = 1500
-const NEVER_TTL = 7 * 864e5
+const NEVER_TTL = 30 * 864e5
 const QUEUE_MAX = 400
 /** People per search. Lowered to 1 if Discord ever refuses several at once. */
 let groupSize = 10
@@ -71,7 +71,7 @@ export function createChecker(store: Store, onAnswer: () => void) {
 		const hit = store.get(`${guildId}:${userId}`)
 		if (!hit) return undefined
 		if (hit.a === 1) return 'talked'
-		// A week-old "never" still counts while it's being checked again.
+		// A month-old "never" still counts while it's being checked again.
 		return 'never'
 	}
 	const fresh = (key: string) => {
