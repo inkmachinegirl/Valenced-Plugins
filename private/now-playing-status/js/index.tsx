@@ -3,6 +3,7 @@ import { Design } from '@valenced/discord/design'
 import { useEffect, useState } from 'react'
 import { ScrollView, View } from 'react-native'
 import { argument, createCommands, OptionType } from './commands'
+import { activitySharing, turnOnActivitySharing } from './sharing'
 import {
 	buildActivity,
 	DEFAULT_APP_ID,
@@ -30,9 +31,9 @@ const settings = (): Settings => ({ ...DEFAULTS, ...(storage?.cache ?? {}) })
 const save = (s: Settings) => storage?.set?.(s, true)
 const commands = createCommands('Now Playing Status', 3)
 
-function toast(text: string) {
+function toast(text: string, critical = false) {
 	try {
-		;(ToastActionCreators as any).open('now-playing-status', { text, variant: 'success' })
+		;(ToastActionCreators as any).open('now-playing-status', { text, variant: critical ? 'critical' : 'success' })
 	} catch {}
 }
 
@@ -117,6 +118,7 @@ function SettingsPage() {
 		setTimeout(refresh, 0)
 	}
 	const view = discordView()
+	const sharing = activitySharing()
 	const media = m.media
 	const pick = <K extends 'kind' | 'line'>(key: K, value: Settings[K], label: string, sub?: string) => (
 		<TableRow
@@ -164,11 +166,33 @@ function SettingsPage() {
 								? view.ours
 									? 'Showing it in your status'
 									: view.accepted
-										? 'Discord took it but keeps it out of your status: check Settings › Activity Privacy › Share your activity'
+										? sharing === false
+											? 'Discord took it but keeps it out of your status, because "Share your activity" is off'
+											: 'Discord took it but keeps it out of your status'
 										: "Discord hasn't taken it (it can take a few seconds)"
 								: view.others.length
 									? `Showing: ${view.others.map(a => a?.name).join(', ')}`
 									: 'No activity in your status'
+						}
+					/>
+					<TableRow
+						label="Share your activity"
+						subLabel={
+							sharing === false
+								? 'Off in Discord: nobody sees your activity. Tap to turn it on'
+								: sharing
+									? 'On'
+									: "Couldn't read it (Discord's default is on)"
+						}
+						arrow={sharing === false}
+						onPress={
+							sharing === false
+								? () =>
+										turnOnActivitySharing().then(
+											() => toast('Activity sharing is on'),
+											(e: any) => toast(e?.message ?? "Couldn't turn it on", true),
+										)
+								: undefined
 						}
 					/>
 					{m.coverNote && s.cover ? <TableRow label="Cover" subLabel={m.coverNote} /> : null}
