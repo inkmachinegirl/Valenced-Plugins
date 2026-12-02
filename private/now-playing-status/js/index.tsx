@@ -229,7 +229,7 @@ function SettingsPage() {
 				</TableRowGroup>
 
 				<TableRowGroup title="Picture">
-					{pick('picture', 'app' as Picture, 'App icon', 'The app\'s logo (YouTube, Morphe, Spotify…); the cover only for apps without one')}
+					{pick('picture', 'app' as Picture, 'App icon', 'The app\'s logo, with the song\'s cover as a small badge')}
 					{pick('picture', 'cover' as Picture, 'Song cover', 'The cover, with the app\'s logo as a small badge')}
 				</TableRowGroup>
 
@@ -248,7 +248,7 @@ function SettingsPage() {
 					/>
 					<TableSwitchRow
 						label="Picture"
-						subLabel="Cover or app icon (choose above). Off: no picture"
+						subLabel="Cover from the player, iTunes, Deezer or the YouTube video. Off: no picture"
 						value={s.cover}
 						onValueChange={(cover: boolean) => set({ cover })}
 					/>

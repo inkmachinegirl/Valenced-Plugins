@@ -1,7 +1,7 @@
 import { Dispatcher } from '@valenced/discord/common/flux'
 import { Stores } from '@valenced/discord/flux'
 import { callNativeMethod } from '@valenced/modules/native'
-import { appLogo, discordImage, lookUpCover, splitTitle } from './cover'
+import { appLogo, discordImage, findCover } from './cover'
 
 /**
  * Now Playing Status's engine: reads what the phone plays (this plugin's native half, or Media
@@ -228,6 +228,9 @@ let pending: ReturnType<typeof setTimeout> | undefined
 let coverFor = ''
 let coverId: string | undefined
 let logoId: string | undefined
+/** When a cover search hit an unreachable site: search again at this time (0: don't). */
+let retryAt = 0
+const RETRY_MS = 30_000
 
 /** Without timestamps, and the start rounded, so normal progress doesn't count as a change. */
 function keyOf(a: any): string {
@@ -259,23 +262,29 @@ export function clear(reason: string) {
 async function withCover(s: Settings, m: Media, activity: any) {
 	if (!s.cover) return activity
 	const want = `${m.pkg}|${m.title}|${m.artist}|${m.album}|${m.artUrl}`
-	if (want !== coverFor) {
+	if (want !== coverFor || (retryAt && Date.now() >= retryAt)) {
 		coverFor = want
 		coverId = undefined
 		logoId = undefined
+		retryAt = 0
 		let url = m.artUrl.startsWith('https://') ? m.artUrl : ''
 		let from = 'the player'
+		let unreachable: string[] = []
 		if (!url) {
-			// Video titles like "Artist - Song (Official Video)": the player's artist is the uploader.
-			const split = splitTitle(m.title)
-			if (split) url = await lookUpCover(split.artist, split.song, '')
-			if (!url && m.artist) url = await lookUpCover(m.artist, m.title, m.album)
-			from = 'iTunes'
+			const f = await findCover(m.title, m.artist)
+			url = f.url
+			from = f.from
+			unreachable = f.unreachable
+			if (unreachable.length) log(`Cover search: couldn't reach ${unreachable.join(', ')}`, !url)
+			if (!url && unreachable.length) retryAt = Date.now() + RETRY_MS
 		}
 		if (url) {
 			const r = await discordImage(activity.application_id, url)
 			coverId = r.id
-			if (r.error) log(`Cover: ${r.error}`, true)
+			if (r.error) {
+				log(`Cover: ${r.error}`, true)
+				retryAt = Date.now() + RETRY_MS
+			}
 		}
 		const logo = appLogo(m.pkg, m.app)
 		if (logo) {
@@ -283,14 +292,21 @@ async function withCover(s: Settings, m: Media, activity: any) {
 			logoId = r.id
 			if (r.error) log(`App logo: ${r.error}`, true)
 		}
+		const cover = coverId
+			? `Cover from ${from}`
+			: retryAt
+				? 'No cover yet: trying again in 30 s'
+				: 'No cover found anywhere'
 		update({
-			coverNote: `${coverId ? `Cover from ${from}` : 'No cover found'} · ${logoId ? 'app logo ready' : logo ? "Discord didn't take the app logo" : 'no logo known for this app'}`,
+			coverNote: `${cover} · ${logoId ? 'app logo ready' : logo ? "Discord didn't take the app logo" : 'no logo known for this app'}`,
 		})
 		if (coverFor !== want) return activity
 	}
 	const appText = (m.app || m.pkg).slice(0, 128)
 	if (s.picture === 'app' && logoId) {
+		// App icon big, the song's cover as the badge.
 		activity.assets = { large_image: logoId, large_text: fit(appText) }
+		if (coverId) Object.assign(activity.assets, { small_image: coverId, small_text: fit(m.album || m.title) })
 	} else if (coverId) {
 		activity.assets = { large_image: coverId }
 		if (m.album) activity.assets.large_text = fit(m.album)

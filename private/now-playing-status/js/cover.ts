@@ -46,14 +46,15 @@ function assetHelper(): any {
 
 const LIMIT = 128
 const ids = new Map<string, string>()
-const refused = new Set<string>()
+const refused = new Map<string, number>()
+const RETRY_REFUSED_MS = 5 * 60_000
 
 /** The Discord image id for an https cover link, or undefined. */
 export async function discordImage(appId: string, url: string): Promise<{ id?: string; error?: string }> {
 	if (!url.startsWith('https://')) return { error: 'cover is not a web link' }
 	const known = ids.get(url)
 	if (known) return { id: known }
-	if (refused.has(url)) return { error: 'Discord refused this cover earlier' }
+	if (Date.now() - (refused.get(url) ?? -Infinity) < RETRY_REFUSED_MS) return { error: 'Discord refused this image a moment ago' }
 	const h = assetHelper()
 	if (typeof h?.fetchAssetIds !== 'function') return { error: "Discord's image helper wasn't found" }
 	try {
@@ -64,38 +65,137 @@ export async function discordImage(appId: string, url: string): Promise<{ id?: s
 		return { id }
 	} catch (e: any) {
 		if (refused.size >= LIMIT) refused.clear()
-		refused.add(url)
+		refused.set(url, Date.now())
 		return { error: `Discord refused the cover${e?.status ? ` (HTTP ${e.status})` : ''}` }
 	}
 }
 
-const found = new Map<string, string>()
+/** A search site that couldn't be reached or refused (not "nothing found"): try again later. */
+class Unreachable extends Error {}
 
-/** A cover link from the iTunes search, for players that don't give one ('' when none). */
-export async function lookUpCover(artist: string, title: string, album: string): Promise<string> {
-	const lead = artist.split(/\s*(?:•|·|;|\/|,|&|\bfeat\.?|\bft\.?|\bx\b)\s*/i)[0]?.trim() || artist
-	const song = title
-		.replace(/\s*[([][^)\]]*(?:feat|ft\.|remaster|version|edit|mix|official|video|lyric|audio|visuali[sz]er|\bhd\b|\b4k\b|\bmv\b)[^)\]]*[)\]]/gi, '')
+async function getJson(url: string, init?: any): Promise<any> {
+	const r = await fetch(url, init)
+	if (!r.ok) throw new Unreachable(`HTTP ${r.status}`)
+	return r.json()
+}
+
+const enc = encodeURIComponent
+const norm = (s: string) =>
+	String(s ?? '')
+		.toLowerCase()
+		.normalize('NFKD')
+		.replace(/[^\p{L}\p{N}]+/gu, ' ')
 		.trim()
-	const term = `${lead} ${album || song}`.trim()
-	if (!lead || !term) return ''
-	if (found.has(term)) return found.get(term)!
-	let url = ''
-	try {
-		const entity = album ? 'album' : 'song'
-		const r = await fetch(`https://itunes.apple.com/search?media=music&limit=5&entity=${entity}&term=${encodeURIComponent(term)}`)
-		if (r.ok) {
-			const data = await r.json()
-			const want = lead.toLowerCase()
-			const hit =
-				(data?.results ?? []).find((x: any) => String(x?.artistName ?? '').toLowerCase().includes(want)) ??
-				(data?.results ?? [])[0]
-			url = String(hit?.artworkUrl100 ?? '').replace(/\/\d+x\d+bb\./, '/512x512bb.')
+/** Loosely the same name: one contains the other ("Kai Wachi" / "Kai Wachi & Fytch"). */
+const same = (a: string, b: string) => {
+	const x = norm(a).replace(/ /g, '')
+	const y = norm(b).replace(/ /g, '')
+	return !!x && !!y && (x.includes(y) || y.includes(x))
+}
+
+/** The song without "(Official Video)", "[Lyrics]", "| Channel" and the like. */
+export function cleanSong(title: string): string {
+	return title
+		.replace(/\s*[([][^)\]]*(?:feat|ft\.|remaster|version|edit|mix|official|video|lyric|audio|visuali[sz]er|\bhd\b|\b4k\b|\bmv\b|explicit|clean)[^)\]]*[)\]]/gi, '')
+		.replace(/\s+(?:feat\.?|ft\.?)\s.*$/i, '')
+		.replace(/\s*[|｜].*$/, '')
+		.trim()
+}
+
+/** The first artist, without YouTube's " - Topic" / "VEVO" channel suffixes. */
+export function leadArtist(artist: string): string {
+	const a = artist.replace(/\s*-\s*topic$/i, '').replace(/vevo$/i, '').trim()
+	return a.split(/\s*(?:•|·|;|\/|,|&|\+|\bfeat\.?|\bft\.?|\bx\b|\bvs\.?|\band\b)\s*/i)[0]?.trim() || a
+}
+
+async function itunes(artist: string, song: string): Promise<string> {
+	const d = await getJson(`https://itunes.apple.com/search?media=music&limit=10&entity=song&term=${enc(`${artist} ${song}`)}`)
+	const list: any[] = d?.results ?? []
+	const hit =
+		list.find(x => same(x?.artistName, artist) && same(x?.trackName, song)) ?? list.find(x => same(x?.artistName, artist))
+	return String(hit?.artworkUrl100 ?? '').replace(/\/\d+x\d+bb\./, '/600x600bb.')
+}
+
+async function deezer(artist: string, song: string): Promise<string> {
+	const d = await getJson(`https://api.deezer.com/search?limit=10&q=${enc(`${artist} ${song}`)}`)
+	if (d?.error) throw new Unreachable(String(d.error?.message ?? 'error'))
+	const list: any[] = d?.data ?? []
+	const hit =
+		list.find(x => same(x?.artist?.name, artist) && same(x?.title, song)) ?? list.find(x => same(x?.artist?.name, artist))
+	return String(hit?.album?.cover_xl ?? hit?.album?.cover_big ?? '')
+}
+
+/** The thumbnail of the first YouTube video for the search (YouTube's own web search, no key). */
+async function youtube(query: string): Promise<string> {
+	const r = await fetch('https://www.youtube.com/youtubei/v1/search?prettyPrint=false', {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			context: { client: { clientName: 'WEB', clientVersion: '2.20241201.00.00', hl: 'en' } },
+			query,
+			params: 'EgIQAQ%3D%3D', // videos only
+		}),
+	})
+	if (!r.ok) throw new Unreachable(`HTTP ${r.status}`)
+	const id = /"videoRenderer":\{"videoId":"([\w-]{11})"/.exec(await r.text())?.[1]
+	return id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : ''
+}
+
+export interface Found {
+	url: string
+	/** Where it came from (iTunes, Deezer, YouTube). */
+	from: string
+	/** Sites that couldn't be reached: the search is tried again later. */
+	unreachable: string[]
+}
+
+const found = new Map<string, Found>()
+
+/**
+ * A cover for a song whose player gives none: iTunes, then Deezer (by "Artist - Song" from a
+ * video title, then by the player's artist), then the thumbnail of the YouTube video, which
+ * nearly every song has. Only complete searches are remembered.
+ */
+export async function findCover(title: string, artist: string): Promise<Found> {
+	const key = `${artist}|${title}`
+	const known = found.get(key)
+	if (known) return known
+	const pairs: [string, string][] = []
+	const split = splitTitle(title)
+	if (split) pairs.push([leadArtist(split.artist), cleanSong(split.song)])
+	if (artist.trim()) pairs.push([leadArtist(artist), cleanSong(title)])
+	const unreachable: string[] = []
+	const attempt = async (name: string, run: () => Promise<string>) => {
+		if (unreachable.includes(name)) return ''
+		try {
+			return await run()
+		} catch {
+			unreachable.push(name)
+			return ''
 		}
-	} catch {}
-	if (found.size >= LIMIT) found.clear()
-	found.set(term, url)
-	return url
+	}
+	let result: Found | undefined
+	for (const [name, site] of [['iTunes', itunes], ['Deezer', deezer]] as const) {
+		for (const [a, song] of pairs) {
+			if (!a || !song) continue
+			const url = await attempt(name, () => site(a, song))
+			if (url) {
+				result = { url, from: name, unreachable }
+				break
+			}
+		}
+		if (result) break
+	}
+	if (!result) {
+		const query = [cleanSong(title), artist.replace(/\s*-\s*topic$/i, '')].filter(Boolean).join(' ')
+		const url = query ? await attempt('YouTube', () => youtube(query)) : ''
+		result = { url, from: url ? 'YouTube' : '', unreachable }
+	}
+	if (!unreachable.length || result.url) {
+		if (found.size >= LIMIT) found.clear()
+		found.set(key, result)
+	}
+	return result
 }
 
 /**
