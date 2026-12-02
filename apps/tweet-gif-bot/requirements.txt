@@ -1,0 +1,5 @@
+discord.py>=2.5
+aiohttp>=3.9
+yt-dlp
+gallery-dl
+python-dotenv
