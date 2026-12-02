@@ -23,7 +23,10 @@
 
 /** (fps, width), best first. Shared with the plugin for its quality setting. */
 export const LADDER: Array<[number, number]> = [
+	[30, 560],
+	[24, 560],
 	[20, 560],
+	[20, 480],
 	[15, 480],
 	[15, 400],
 	[12, 360],
@@ -33,7 +36,7 @@ export const LADDER: Array<[number, number]> = [
 	[6, 200],
 	[5, 160],
 ]
-export const START_STEP: Record<string, number> = { best: 0, balanced: 1, small: 4 }
+export const START_STEP: Record<string, number> = { best: 0, balanced: 4, small: 7 }
 
 /** Bytes per 'chunk' message: a multiple of 3, so the base64 parts join into one. */
 export const CHUNK_BYTES = 3 * 131072
@@ -311,11 +314,11 @@ function encodeAt(id, v, o, step){
     if (stop[id]) throw new Error('cancelled');
     spent += Date.now() - t0; taken++;
   }
-  // Playback speed the encoder keeps up with: slower on slow phones, up to 1.5x on fast ones.
+  // Playback speed the encoder keeps up with: slower on slow phones, never faster than real time (frames would be skipped).
   function pace(){
     if (taken < 3) return;
     var per = spent / taken, want = (1000 / fps) / (per * 1.4);
-    want = want < 0.1 ? 0.1 : want > 1.5 ? 1.5 : want;
+    want = want < 0.1 ? 0.1 : want > 1 ? 1 : want;
     if (Math.abs(want - v.playbackRate) / v.playbackRate > 0.15) v.playbackRate = want;
   }
 
