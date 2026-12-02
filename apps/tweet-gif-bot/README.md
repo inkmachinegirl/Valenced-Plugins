@@ -15,8 +15,6 @@ Discord's upload limit wherever you use it.
   comes back as a spoiler.
 - Photos in the post are sent too; real GIF files that already fit are sent unchanged.
 
-Inspired by shuuino's [cuckChairBot](https://github.com/shuuino/cuckChairBot) (its `/x` command); written from scratch.
-
 ## How it works
 
 1. **Getting the media**: the public [fxtwitter](https://github.com/FixTweet/FxTwitter) API
