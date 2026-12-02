@@ -163,7 +163,9 @@ function SettingsPage() {
 							m.sent
 								? view.ours
 									? 'Showing it in your status'
-									: 'Not in your status yet (it can take a few seconds)'
+									: view.accepted
+										? 'Discord took it but keeps it out of your status: check Settings › Activity Privacy › Share your activity'
+										: "Discord hasn't taken it (it can take a few seconds)"
 								: view.others.length
 									? `Showing: ${view.others.map(a => a?.name).join(', ')}`
 									: 'No activity in your status'

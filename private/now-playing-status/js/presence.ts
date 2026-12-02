@@ -133,7 +133,11 @@ export function kindFor(s: Settings, m: Media): Exclude<Kind, 'auto'> {
 /** The activity for [m], without the cover. */
 export function buildActivity(s: Settings, m: Media, now = Date.now()): any {
 	const kind = kindFor(s, m)
-	const appName = m.app || m.pkg || 'Music'
+	// Discord handles a Listening activity named "Spotify" as its own Spotify integration (which
+	// needs Spotify linked and playing on a computer) and drops it otherwise, so never use exactly
+	// that name.
+	const label = (m.app || m.pkg || 'Music').trim()
+	const appName = /^spotify$/i.test(label) ? 'Spotify on phone' : label
 	const activity: any = {
 		name: appName,
 		type: ACTIVITY_TYPE[kind],
@@ -289,14 +293,21 @@ async function tick() {
 }
 
 /** How Discord sees your activities right now (what it sends to everyone). */
-export function discordView(): { ours: any; others: any[] } {
-	let list: any[] = []
-	try {
-		list = (Stores as any).SelfPresenceStore?.getActivities?.() ?? (Stores as any).LocalActivityStore?.getActivities?.() ?? []
-	} catch {}
+export function discordView(): { accepted: boolean; ours: any; others: any[] } {
+	const get = (store: string): any[] => {
+		try {
+			return (Stores as any)[store]?.getActivities?.() ?? []
+		} catch {
+			return []
+		}
+	}
 	const sent = monitor.sent
-	const ours = sent ? list.find(a => a?.application_id === sent.application_id && a?.details === sent.details) : undefined
-	return { ours, others: list.filter(a => a !== ours && a?.type !== 4) }
+	const mine = (a: any) => !!sent && a?.application_id === sent.application_id && a?.details === sent.details
+	// Step 1: Discord's activity list took it. Step 2: it passed the filter into your presence.
+	const accepted = get('LocalActivityStore').some(mine)
+	const list = get('SelfPresenceStore')
+	const ours = list.find(mine)
+	return { accepted, ours, others: list.filter(a => a !== ours && a?.type !== 4) }
 }
 
 let timer: ReturnType<typeof setInterval> | undefined
