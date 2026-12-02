@@ -4,9 +4,15 @@ import { instead } from '@valenced/patcher'
 import { useState } from 'react'
 import { ScrollView } from 'react-native'
 import { checkStatus, createChecker } from './check'
-import { rework, withRows } from './list'
+import { findModule } from './find'
+import { LABEL, rework, withRows } from './list'
 
 const S = () => Stores as any
+
+/** The member row (Discord 356): it shows `subLabel` when given, otherwise the activity line. */
+const USER_ROW =
+	'modules/main_tabs_v2/native/shared_components/user_list/UserRow.tsx'
+let rowHooked = false
 
 interface Settings {
 	/** `${guildId}:${userId}` → [1 talked / 0 never, checked at]. */
@@ -89,6 +95,14 @@ function SettingsPage() {
 					subLabel="One message search every few seconds (like typing from: them), only for people shown, newest first. Answers are kept: talked for good, never talked for a week"
 				/>
 				<TableRow
+					label={'"Never talked here" under their name'}
+					subLabel={
+						rowHooked
+							? 'Member list rows: hooked'
+							: 'Member list rows: not found yet (open a member list)'
+					}
+				/>
+				<TableRow
 					label="Hide them in a server"
 					subLabel="Chat Filters' eye menu on the member list has a switch for it"
 				/>
@@ -154,7 +168,8 @@ export default plugin({
 							if (!guildId || !Array.isArray(rows)) return out
 							const hide = hideGuilds.has(guildId)
 							const same = byProps.get(out)
-							if (same && same.v === version && same.hide === hide) return same.result
+							if (same && same.v === version && same.hide === hide)
+								return same.result
 							let done = byRows.get(rows)
 							if (!done || done.v !== version || done.hide !== hide) {
 								const c = checker()
@@ -165,10 +180,15 @@ export default plugin({
 									hide,
 									uid => c?.seen(guildId, uid),
 								)
-								done = next === out ? { v: version, hide } : { v: version, hide, rows: next.rows, groups: next.groups }
+								done =
+									next === out
+										? { v: version, hide }
+										: { v: version, hide, rows: next.rows, groups: next.groups }
 								byRows.set(rows, done)
 							}
-							const result = done.rows ? withRows(out, done.rows, done.groups) : out
+							const result = done.rows
+								? withRows(out, done.rows, done.groups)
+								: out
 							byProps.set(out, { v: version, hide, result })
 							return result
 						} catch {
@@ -177,6 +197,38 @@ export default plugin({
 					},
 				),
 			)
+
+		// The label: the row's own subLabel, for people known to have never talked in that server.
+		rowHooked = false
+		cleanup(
+			findModule(USER_ROW, [], (mod: any) => {
+				const plain = typeof mod?.default === 'function'
+				const host = plain ? mod : mod?.default?.type ? mod.default : undefined
+				const key = plain ? 'default' : 'type'
+				if (rowHooked || !host || typeof host[key] !== 'function') return
+				rowHooked = true
+				cleanup(
+					instead(host, key, function (this: unknown, args: any[], orig: any) {
+						try {
+							const p = args[0]
+							const guildId = p?.guildId
+							const userId = p?.user?.id
+							if (
+								guildId &&
+								userId &&
+								p.subLabel === undefined &&
+								current?.answer(String(guildId), String(userId)) === 'never'
+							)
+								return Reflect.apply(orig, this, [
+									{ ...p, subLabel: LABEL },
+									...args.slice(1),
+								])
+						} catch {}
+						return Reflect.apply(orig, this, args)
+					}),
+				)
+			}),
+		)
 
 		cleanup(() => {
 			current?.stop()

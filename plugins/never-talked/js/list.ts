@@ -1,48 +1,55 @@
 /**
- * The member list's data (ChannelMemberStore.getProps): `rows` with GROUP headers and MEMBER rows,
- * and `groups` with each header's row `index` and member `count`. Never-talked people get a
- * "Never talked here" status line (a custom-status activity on their row copy), and in servers
- * where they're hidden their rows are dropped and the groups recounted.
+ * The member list's data (ChannelMemberStore.getProps, Discord 356): `rows` with GROUP headers and
+ * MEMBER rows (gaps for people not loaded yet), and `groups` with each header's row `index` and
+ * member `count`; the list reads member i of group g at rows[groups[g].index + 1 + i]. Where
+ * never-talked people are hidden, their rows are dropped and the groups re-indexed and recounted.
+ * Otherwise the data is left exactly as it is (the label is drawn by the row, see index.tsx).
  */
 
 export type Answer = 'never' | 'talked' | undefined
 
 const MEMBER = 'MEMBER'
-const CUSTOM_STATUS = 4
 export const LABEL = 'Never talked here'
-
-function marked(row: any): any {
-	const acts: any[] = Array.isArray(row?.activities) ? row.activities : []
-	const custom = acts.find(a => a?.type === CUSTOM_STATUS)
-	const next = custom
-		? acts.map(a => (a === custom ? { ...a, state: a.state ? `${LABEL} · ${a.state}` : LABEL } : a))
-		: [
-				// Every field a real custom status has, so nothing drawing it finds one missing.
-				{
-					type: CUSTOM_STATUS,
-					name: 'Custom Status',
-					id: 'custom',
-					state: LABEL,
-					emoji: null,
-					created_at: 0,
-					timestamps: {},
-					flags: 0,
-				},
-				...acts,
-			]
-	return { ...row, activities: next }
-}
 
 /** A copy of Discord's list data with other rows/groups, keeping everything else it has (methods, hidden fields). */
 export function withRows(props: any, rows: any[], groups: any): any {
-	const copy = Object.create(Object.getPrototypeOf(props), Object.getOwnPropertyDescriptors(props))
-	const set = (k: string, v: any) => Object.defineProperty(copy, k, { value: v, enumerable: true, configurable: true, writable: true })
+	const copy = Object.create(
+		Object.getPrototypeOf(props),
+		Object.getOwnPropertyDescriptors(props),
+	)
+	const set = (k: string, v: any) =>
+		Object.defineProperty(copy, k, {
+			value: v,
+			enumerable: true,
+			configurable: true,
+			writable: true,
+		})
 	set('rows', rows)
 	if (groups !== props.groups) set('groups', groups)
 	return copy
 }
 
-const isMember = (row: any) => row != null && typeof row === 'object' && row.type === MEMBER && row.user?.id != null
+/** A copy of a group with other fields, keeping its getters (the Online / Offline titles are getters). */
+function groupWith(g: any, fields: Record<string, any>): any {
+	const copy = Object.create(
+		Object.getPrototypeOf(g),
+		Object.getOwnPropertyDescriptors(g),
+	)
+	for (const [k, v] of Object.entries(fields))
+		Object.defineProperty(copy, k, {
+			value: v,
+			enumerable: true,
+			configurable: true,
+			writable: true,
+		})
+	return copy
+}
+
+const isMember = (row: any) =>
+	row != null &&
+	typeof row === 'object' &&
+	row.type === MEMBER &&
+	row.user?.id != null
 
 /**
  * Marks (or, where hidden, drops) never-talked members. Discord's list is loaded in pieces and
@@ -69,12 +76,8 @@ export function rework(
 	}
 	if (!never.size) return props
 
-	if (!hide) {
-		// Same length, same gaps, same indexes: only those rows replaced.
-		const out = rows.slice()
-		for (const i of never) out[i] = marked(rows[i])
-		return withRows(props, out, props.groups)
-	}
+	// Not hidden: Discord's data untouched (the row draws the label).
+	if (!hide) return props
 
 	// Hidden: drop those rows and move later indexes down, gaps kept as gaps.
 	const groups: any[] = props?.groups
@@ -98,7 +101,12 @@ export function rework(
 				const idx = typeof g?.index === 'number' ? g.index : -1
 				const at = newIndex.get(idx)
 				const minus = droppedIn.get(idx) ?? 0
-				return at === undefined && !minus ? g : { ...g, index: at ?? g.index, count: Math.max(0, (g.count ?? 0) - minus) }
+				return at === undefined && !minus
+					? g
+					: groupWith(g, {
+							index: at ?? g.index,
+							count: Math.max(0, (g.count ?? 0) - minus),
+						})
 			})
 		: groups
 	return withRows(props, out, nextGroups)
