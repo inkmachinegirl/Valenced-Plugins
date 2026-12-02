@@ -4,6 +4,7 @@ Add this in Settings > Plugins > Advanced > Repository URL:
 [Source Code](https://github.com/inkmachinegirl/Valenced-Plugins)
 
 **Plugins**
+• **Activity Per Server** `1.0.0`: choose which servers see your activity (games, Spotify): a switch per server, Hide / Share everywhere, new servers hidden
 • **AO3 Reader** `1.0.0`: read AO3 links in a clean reader with themes, text size and a library
 • **Auto Collapse** `1.2.0`: collapse categories with nothing new when you open a server
 • **Better Blocked** `1.0.1`: the Blocked page with a search bar, newest blocked first (or oldest / A–Z), jump to top / bottom buttons, tap a picture for their profile

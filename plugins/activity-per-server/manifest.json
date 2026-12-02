@@ -1,0 +1,20 @@
+{
+	"format": 1,
+	"id": "dev.ketsuyumi.activity-per-server",
+	"name": "Activity Per Server",
+	"description": "Choose which servers see your activity (games, Spotify, what you're doing): a switch per server, Hide everywhere / Share everywhere, and new servers hidden by default. It's Discord's own per-server setting, so it really applies.",
+	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+	"icon": "GameControllerIcon",
+	"version": "1.0.0",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}
