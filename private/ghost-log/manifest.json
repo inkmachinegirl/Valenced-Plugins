@@ -6,7 +6,7 @@
 	"author": "bleelblep",
 	"contributors": ["Satou (https://github.com/inkmachinegirl \"GitHub\")"],
 	"icon": "TrashIcon",
-	"version": "1.0.6",
+	"version": "1.0.7",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"

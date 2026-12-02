@@ -42,6 +42,12 @@ Private plugins (folder → name):
 | `skip-confirmations` | Skip Confirmations | |
 | `staff-tags` | Staff Tags+ | |
 
+Private plugins with a native half (`dist.android` in the manifest: `chatlock-plus`, `ghost-log`,
+`media-controls`) ship a prebuilt `plugin.jar` next to the manifest; the pack script refuses to pack
+one without it. To rebuild a jar: `./gradlew :private:<name>:dexJar` (needs the Valenced API, from
+GitHub Packages or built from Valenced's source into mavenLocal), then copy
+`private/<name>/build/outputs/plugin/plugin.jar` next to the manifest.
+
 ## Moving a plugin from public to private
 
 1. `git mv plugins/<name> private/<name>`, pack its zip (`scripts/pack-private.sh <name>`), commit, push `main`.

@@ -255,7 +255,8 @@ async function tick() {
 		if (monitor.sent) clear('Media Controls stopped')
 		return update({
 			phase: 'no-media-controls',
-			detail: 'Media Controls is off or not installed. Install and turn it on: it reads what the phone plays.',
+			detail:
+				"Media Controls isn't running. Install Media Controls 1.0.11 or newer, turn it on, then fully close and reopen Discord (its native part only loads when Discord starts).",
 			media: null,
 		})
 	}

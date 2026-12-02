@@ -24,6 +24,12 @@ for name in "${names[@]}"; do
 	files=(manifest.json index.js)
 	# A prebuilt native half (plugin.jar next to manifest.json) ships too.
 	if [ -f "$dir/plugin.jar" ]; then cp "$dir/plugin.jar" "$stage/"; files+=(plugin.jar); fi
+	# A manifest that loads a native half needs that jar, or the plugin silently does nothing.
+	# Build it with: ./gradlew :private:<name>:dexJar, then copy build/outputs/plugin/plugin.jar here.
+	if grep -q '"android"' "$dir/manifest.json" && [ ! -f "$dir/plugin.jar" ]; then
+		echo "error: $name needs $dir/plugin.jar (its native part); not packed" >&2
+		rm -rf "${stage:?}"; exit 1
+	fi
 	touch -d '1980-02-01 00:00' "$stage"/*
 	find "$out" -maxdepth 1 -name "${id}@*.zip" -delete
 	(cd "$stage" && zip -q -X "$OLDPWD/$out/${id}@${version}.zip" "${files[@]}")
