@@ -3082,6 +3082,34 @@
         }
       }
     },
+    "dev.ketsuyumi.tweet-to-gif": {
+      "name": "Tweet to GIF",
+      "description": "Type /gif and paste a tweet link: the post's video becomes a GIF, made on your phone and added to your message, sized to fit your upload limit. Optional start, end and quality.",
+      "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+      "contributors": [
+        "bleelblep (slash command helper, GPL-3.0)",
+        "dxckie (finding Discord's WebView, GPL-3.0)"
+      ],
+      "icon": "ImageIcon",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.tweet-to-gif@1.0.0.zip",
+          "sha256": "efe10e5268a5365bf58d5e726f9986c0170d2f92500d37edfd15c04f6b52b556",
+          "size": 14805,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
     "dev.ketsuyumi.unfollow-category": {
       "name": "Unfollow Category",
       "description": "In a server's Channels & Roles, an Unfollow all link next to Follow Category unticks every channel in that category at once, even when the category box is already unticked.",
