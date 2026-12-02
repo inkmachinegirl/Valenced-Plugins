@@ -1,0 +1,24 @@
+{
+	"format": 1,
+	"id": "dev.ketsuyumi.tweet-to-gif",
+	"name": "Tweet to GIF",
+	"description": "Type /gif and paste a tweet link: the post's video becomes a GIF, made on your phone and added to your message, sized to fit your upload limit. Optional start, end and quality.",
+	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+	"contributors": [
+		"bleelblep (slash command helper, GPL-3.0)",
+		"dxckie (finding Discord's WebView, GPL-3.0)"
+	],
+	"icon": "ImageIcon",
+	"version": "1.0.0",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}
