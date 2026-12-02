@@ -22,12 +22,26 @@ interface Settings {
 	hideGuilds: string[]
 	/** In those servers only people known to have talked are shown (not checked yet: hidden too). */
 	onlyTalked: boolean
+	/** Hidden in every server (then `showGuilds` are the exceptions). */
+	hideAll: boolean
+	showGuilds: string[]
 }
-const DEFAULTS: Settings = { answers: {}, hideGuilds: [], onlyTalked: true }
+const DEFAULTS: Settings = {
+	answers: {},
+	hideGuilds: [],
+	onlyTalked: true,
+	hideAll: false,
+	showGuilds: [],
+}
 let storage: any
 let answers: Record<string, [0 | 1, number]> = {}
 let hideGuilds = new Set<string>()
 let onlyTalked = true
+let hideAll = false
+let showGuilds = new Set<string>()
+/** Whether a server's member list hides people (this plugin's setting or Chat Filters' eye). */
+const hiddenIn = (guildId: string) =>
+	hideAll ? !showGuilds.has(guildId) : hideGuilds.has(guildId)
 let version = 0
 /** Servers whose messages teach who talked: hidden ones and member lists opened this session. */
 const learnGuilds = new Set<string>()
@@ -39,6 +53,8 @@ const settingsNow = (): Settings => ({
 	answers,
 	hideGuilds: [...hideGuilds],
 	onlyTalked,
+	hideAll,
+	showGuilds: [...showGuilds],
 })
 
 /** Answers kept at most (the oldest go first), so busy servers don't fill the storage. */
@@ -74,12 +90,15 @@ let current: ReturnType<typeof createChecker> | undefined
 
 /** For other plugins (Chat Filters' eye menu). */
 const api = {
-	isHidden: (guildId: string) => hideGuilds.has(guildId),
+	isHidden: hiddenIn,
 	setHidden(guildId: string, on: boolean) {
-		if (on) {
-			hideGuilds.add(guildId)
-			learnGuilds.add(guildId)
-		} else hideGuilds.delete(guildId)
+		if (on) learnGuilds.add(guildId)
+		if (hideAll) {
+			// Hidden everywhere: this server becomes (or stops being) an exception.
+			if (on) showGuilds.delete(guildId)
+			else showGuilds.add(guildId)
+		} else if (on) hideGuilds.add(guildId)
+		else hideGuilds.delete(guildId)
 		save()
 		redraw()
 	},
@@ -165,6 +184,7 @@ function SettingsPage() {
 	const { TableRowGroup, TableRow, TableSwitchRow } = Design as any
 	const [, tick] = useState(0)
 	const [strict, setStrict] = useState(onlyTalked)
+	const [all, setAll] = useState(hideAll)
 	const never = Object.values(answers).filter(a => a[0] === 0).length
 	const talked = Object.keys(answers).length - never
 	return (
@@ -182,12 +202,30 @@ function SettingsPage() {
 							: 'Member list rows: not found yet (open a member list)'
 					}
 				/>
+			</TableRowGroup>
+			<TableRowGroup title="Hide people">
+				<TableSwitchRow
+					label="In every server"
+					subLabel={
+						all
+							? `Member lists hide them everywhere${showGuilds.size ? ` except ${showGuilds.size} server${showGuilds.size === 1 ? '' : 's'}` : ''}`
+							: `Off: only in servers you pick${hideGuilds.size ? ` (${hideGuilds.size} now)` : ''}`
+					}
+					value={all}
+					onValueChange={(v: boolean) => {
+						hideAll = v
+						setAll(v)
+						for (const g of v ? [] : hideGuilds) learnGuilds.add(g)
+						save()
+						redraw()
+					}}
+				/>
 				<TableRow
-					label="Hide them in a server"
-					subLabel="Chat Filters' eye menu on the member list has a switch for it"
+					label="One server at a time"
+					subLabel="With Chat Filters: its eye button on the member list has a switch per server (with this on, it makes exceptions)"
 				/>
 				<TableSwitchRow
-					label="Where hidden: only people who talked"
+					label="Only people who talked"
 					subLabel={
 						strict
 							? 'The list shows only people known to have talked, and fills in as they are checked'
@@ -235,6 +273,8 @@ export default plugin({
 		answers = { ...s.answers }
 		hideGuilds = new Set(s.hideGuilds)
 		onlyTalked = s.onlyTalked !== false
+		hideAll = s.hideAll === true
+		showGuilds = new Set(s.showGuilds)
 		learnGuilds.clear()
 		scannedChannels.clear()
 		for (const g of hideGuilds) learnGuilds.add(g)
@@ -274,7 +314,7 @@ export default plugin({
 							if (!guildId || !Array.isArray(rows)) return out
 							learnGuilds.add(guildId)
 							learnFromChannel(args[1])
-							const mode = !hideGuilds.has(guildId)
+							const mode = !hiddenIn(guildId)
 								? 'off'
 								: onlyTalked
 									? 'talked'
