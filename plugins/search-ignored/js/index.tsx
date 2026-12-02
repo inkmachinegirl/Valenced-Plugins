@@ -9,76 +9,81 @@ import { ScrollView } from 'react-native'
 import { findModule } from './find'
 
 /**
- * Search Ignored: Discord's message search shows messages from people you ignored.
+ * Search Ignored: Discord's search finds people you ignored or blocked (the "from:" suggestions)
+ * and shows their messages, while chats keep hiding them.
  *
- * Discord marks a message as ignored when it's made from the server's data (message.ignored, from
- * RelationshipStore.isIgnoredForMessage, which asks isIgnored), and screens can also ask isIgnored
- * for an author while drawing. So isIgnored answers "no":
- * - while search results arrive (SEARCH_FINISH) and while the search store hands them out, so
- *   they're made and kept as normal messages;
- * - while the search screen is open, for the authors of the latest results only.
- * Results still marked ignored are handed out unmarked. Chats are left alone.
+ * Everything Discord asks about blocked / ignored people goes through RelationshipStore
+ * (isBlocked, isIgnored, the per-message checks that call them, the ID lists and the
+ * relationship type). While the search screen is open, and while search results arrive and are
+ * read, those answer "nobody". Results still marked blocked / ignored are handed out unmarked.
  */
 
 const SEARCH_SCREEN =
 	'modules/search/native/components/tabs/SearchTabsLayout.tsx'
+const BLOCKED = 2
 
-/** Inside a search dispatch or a search store read: nobody is ignored. */
+/** Inside a search dispatch or a search store read. */
 let inSearch = 0
 /** Search screens open now. */
 let screensOpen = 0
-/** Authors of the latest search results. */
-let authors = new Set<string>()
+/** Blocked people too, not only ignored (setting). */
+let blockedToo = true
+let storage: any
+
+/** In search now: nobody is blocked / ignored. */
+const free = () => inSearch > 0 || screensOpen > 0
 
 export const status = {
 	searches: 0,
-	ignoredShown: 0,
+	shown: 0,
 	screen: false,
 	store: false,
 	relationships: false,
 }
 
-/** Every message in a search payload (arrays of arrays: each hit with its context). */
-function eachMessage(value: unknown, visit: (m: any) => void, depth = 0) {
-	if (depth > 3 || value == null) return
-	if (Array.isArray(value)) {
-		for (const v of value) eachMessage(v, visit, depth + 1)
-		return
-	}
-	if (typeof value === 'object' && (value as any).author) visit(value)
+const rel = () => (Stores as any).RelationshipStore
+
+/** Tells Discord to read blocked / ignored people again (lists made before are rebuilt). */
+function refreshRelationships() {
+	try {
+		rel()?.emitChange?.()
+	} catch {}
 }
 
-const rel = () => (Stores as any).RelationshipStore
-/** Ignored, as Discord sees it without this plugin. */
-let realIgnored: (id: string) => boolean = () => false
-
-/** A search result without the ignored mark (Discord's records are immutable: set() copies). */
+/** A search result without the ignored / blocked mark (Discord's records are immutable: set() copies). */
 function unmarked(m: any): any {
-	if (!m || typeof m !== 'object' || m.ignored !== true) return m
-	status.ignoredShown++
+	if (!m || typeof m !== 'object') return m
+	const marks = ['ignored', ...(blockedToo ? ['blocked'] : [])].filter(
+		k => m[k] === true,
+	)
+	if (!marks.length) return m
+	status.shown++
 	if (typeof m.set === 'function') {
 		try {
-			return m.set('ignored', false)
+			let out = m
+			for (const k of marks) out = out.set(k, false)
+			return out
 		} catch {}
 	}
 	const copy = Object.create(
 		Object.getPrototypeOf(m),
 		Object.getOwnPropertyDescriptors(m),
 	)
-	Object.defineProperty(copy, 'ignored', {
-		value: false,
-		enumerable: true,
-		configurable: true,
-		writable: true,
-	})
+	for (const k of marks)
+		Object.defineProperty(copy, k, {
+			value: false,
+			enumerable: true,
+			configurable: true,
+			writable: true,
+		})
 	return copy
 }
 
-const cleaned = new WeakMap<object, any>()
+const cleaned = new WeakMap<object, { blocked: boolean; out: any }>()
 function cleanResults(results: any): any {
 	if (!Array.isArray(results)) return results
 	const known = cleaned.get(results)
-	if (known) return known
+	if (known && known.blocked === blockedToo) return known.out
 	let changed = false
 	const out = results.map(r => {
 		if (Array.isArray(r)) {
@@ -94,7 +99,7 @@ function cleanResults(results: any): any {
 		return m
 	})
 	const result = changed ? out : results
-	cleaned.set(results, result)
+	cleaned.set(results, { blocked: blockedToo, out: result })
 	return result
 }
 
@@ -111,32 +116,47 @@ function withSearch<T>(run: () => T): T {
 function useOpenScreen() {
 	useEffect(() => {
 		screensOpen++
+		refreshRelationships()
 		return () => {
 			screensOpen--
+			setTimeout(refreshRelationships, 0)
 		}
 	}, [])
 }
 
 function SettingsPage() {
-	const { TableRowGroup, TableRow } = Design as any
+	const { TableRowGroup, TableRow, TableSwitchRow } = Design as any
 	const [, tick] = useState(0)
+	const [blocked, setBlocked] = useState(blockedToo)
 	useEffect(() => {
 		const id = setInterval(() => tick(n => n + 1), 1000)
 		return () => clearInterval(id)
 	}, [])
 	const yes = (v: boolean, what: string) =>
-		v ? `Hooked` : `Not found yet (${what})`
+		v ? 'Hooked' : `Not found yet (${what})`
 	return (
 		<ScrollView contentContainerStyle={{ padding: 16 }}>
 			<TableRowGroup title="How it works">
 				<TableRow
-					label="Search shows ignored people's messages"
-					subLabel="Only in search: your chats keep hiding them, and they stay ignored"
+					label="Search finds people you ignored or blocked"
+					subLabel={
+						'In the "from:" suggestions and in the results. Only while search is open: your chats keep hiding them'
+					}
+				/>
+				<TableSwitchRow
+					label="Blocked people too"
+					subLabel="Off: only people you ignored"
+					value={blocked}
+					onValueChange={(v: boolean) => {
+						blockedToo = v
+						setBlocked(v)
+						storage?.set?.({ blocked: v }, true)
+					}}
 				/>
 			</TableRowGroup>
 			<TableRowGroup title="Status">
 				<TableRow
-					label="Ignored check"
+					label="Blocked / ignored checks"
 					subLabel={yes(
 						status.relationships,
 						"Discord's relationships weren't found",
@@ -152,7 +172,7 @@ function SettingsPage() {
 				/>
 				<TableRow
 					label="This session"
-					subLabel={`${status.searches} searches · ${status.ignoredShown} ignored messages shown · ${screensOpen ? 'search open' : 'search closed'}`}
+					subLabel={`${status.searches} searches · ${status.shown} hidden messages shown`}
 				/>
 			</TableRowGroup>
 		</ScrollView>
@@ -160,63 +180,71 @@ function SettingsPage() {
 }
 
 export default plugin({
-	start({ cleanup }: any) {
+	jsonStorage: { load: true, default: { blocked: true } },
+	start({ cleanup, jsonStorage }: any) {
+		storage = jsonStorage
+		blockedToo = jsonStorage?.cache?.blocked !== false
+		// Hooked again on every start (turning the plugin off and on in one session).
+		status.screen = false
+		status.store = false
+		status.relationships = false
+
 		const store = rel()
 		if (typeof store?.isIgnored === 'function') {
 			status.relationships = true
-			cleanup(
-				instead(
-					store,
-					'isIgnored',
-					function (this: unknown, args: any[], orig: any) {
-						const ignored = Reflect.apply(orig, this, args)
-						if (!ignored) return false
-						if (inSearch > 0) return false
-						const id = args[0]
-						if (screensOpen > 0 && id != null && authors.has(String(id)))
-							return false
-						return ignored
-					},
-				),
-			)
-			realIgnored = (id: string) => {
-				const saved = inSearch
-				const open = screensOpen
-				inSearch = 0
-				screensOpen = 0
-				try {
-					return !!store.isIgnored(id)
-				} finally {
-					inSearch = saved
-					screensOpen = open
-				}
-			}
+			/** [method, its answer in search, whether it's only about blocked people] */
+			const answers: [string, (real: any) => any, boolean][] = [
+				['isIgnored', () => false, false],
+				['isBlocked', () => false, true],
+				['getIgnoredIDs', () => [], false],
+				['getBlockedIDs', () => [], true],
+				[
+					'getBlockedOrIgnoredIDs',
+					real => (real instanceof Set ? new Set() : []),
+					false,
+				],
+				['getRelationshipType', real => (real === BLOCKED ? 0 : real), true],
+			]
+			for (const [method, inSearchAnswer, onlyBlocked] of answers)
+				if (typeof store[method] === 'function')
+					cleanup(
+						instead(
+							store,
+							method,
+							function (this: unknown, args: any[], orig: any) {
+								const real = Reflect.apply(orig, this, args)
+								if (!free() || (onlyBlocked && !blockedToo)) return real
+								// Only ignored people shown: the combined list keeps the blocked ones.
+								if (method === 'getBlockedOrIgnoredIDs' && !blockedToo) {
+									const blockedIds = new Set<string>(
+										Reflect.apply(store.getBlockedIDs, store, []) ?? [],
+									)
+									const kept = [...(real as Iterable<string>)].filter(
+										(id: string) => blockedIds.has(id),
+									)
+									return real instanceof Set ? new Set(kept) : kept
+								}
+								return inSearchAnswer(real)
+							},
+						),
+					)
 		}
 
-		// Results arriving: made as normal messages; their ignored authors remembered.
+		// Results arriving: made as normal messages.
 		cleanup(
 			instead(
 				Dispatcher as any,
 				'dispatch',
 				function (this: unknown, args: any[], orig: any) {
-					const payload = args[0]
-					if (payload?.type !== 'SEARCH_FINISH')
+					if (args[0]?.type !== 'SEARCH_FINISH')
 						return Reflect.apply(orig, this, args)
-					try {
-						status.searches++
-						const next = new Set<string>()
-						eachMessage(payload.messages, m => {
-							const id = m?.author?.id
-							if (id != null && realIgnored(String(id))) next.add(String(id))
-						})
-						authors = next
-					} catch {}
+					status.searches++
 					return withSearch(() => Reflect.apply(orig, this, args))
 				},
 			),
 		)
 
-		// The search store: read while nobody is ignored, and results handed out unmarked.
+		// The search store: read while nobody is blocked / ignored, results handed out unmarked.
 		cleanup(
 			getModules(
 				(withProps as any)('getSearchResults'),
@@ -266,17 +294,13 @@ export default plugin({
 			) as any,
 		)
 
-		// The search screen: while it's open, the latest results' authors aren't ignored.
+		// The search screen: while it's open, nobody is blocked / ignored.
 		cleanup(
 			findModule(SEARCH_SCREEN, [], (mod: any) => {
 				if (status.screen) return
-				const host =
-					typeof mod?.default === 'function'
-						? mod
-						: mod?.default?.type
-							? mod.default
-							: undefined
-				const key = typeof mod?.default === 'function' ? 'default' : 'type'
+				const plain = typeof mod?.default === 'function'
+				const host = plain ? mod : mod?.default?.type ? mod.default : undefined
+				const key = plain ? 'default' : 'type'
 				if (!host || typeof host[key] !== 'function') return
 				status.screen = true
 				cleanup(
@@ -291,10 +315,8 @@ export default plugin({
 		cleanup(() => {
 			inSearch = 0
 			screensOpen = 0
-			authors = new Set()
-			try {
-				rel()?.emitChange?.()
-			} catch {}
+			storage = undefined
+			refreshRelationships()
 		})
 	},
 	SettingsComponent: SettingsPage,
