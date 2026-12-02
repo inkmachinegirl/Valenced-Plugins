@@ -14,6 +14,7 @@ import {
 	type Kind,
 	type Line,
 	type Monitor,
+	type Picture,
 	refresh,
 	type Settings,
 	start,
@@ -120,7 +121,7 @@ function SettingsPage() {
 	const view = discordView()
 	const sharing = activitySharing()
 	const media = m.media
-	const pick = <K extends 'kind' | 'line'>(key: K, value: Settings[K], label: string, sub?: string) => (
+	const pick = <K extends 'kind' | 'line' | 'picture'>(key: K, value: Settings[K], label: string, sub?: string) => (
 		<TableRow
 			key={`${key}-${value}`}
 			label={label}
@@ -195,7 +196,7 @@ function SettingsPage() {
 								: undefined
 						}
 					/>
-					{m.coverNote && s.cover ? <TableRow label="Cover" subLabel={m.coverNote} /> : null}
+					{m.coverNote && s.cover ? <TableRow label="Picture" subLabel={m.coverNote} /> : null}
 				</TableRowGroup>
 				<Text variant="text-xs/semibold" color={(PHASE_COLOR[m.phase] ?? 'text-feedback-critical') as any}>
 					{m.phase === 'showing' ? 'Live' : m.phase.replace(/-/g, ' ')}
@@ -227,6 +228,11 @@ function SettingsPage() {
 					{pick('line', 'app' as Line, 'The app', 'Listening to Spotify')}
 				</TableRowGroup>
 
+				<TableRowGroup title="Picture">
+					{pick('picture', 'app' as Picture, 'App icon', 'The app\'s logo (YouTube, Morphe, Spotify…); the cover only for apps without one')}
+					{pick('picture', 'cover' as Picture, 'Song cover', 'The cover, with the app\'s logo as a small badge')}
+				</TableRowGroup>
+
 				<TableRowGroup title="Details">
 					<TableSwitchRow
 						label="Keep it while paused"
@@ -241,8 +247,8 @@ function SettingsPage() {
 						onValueChange={(progress: boolean) => set({ progress })}
 					/>
 					<TableSwitchRow
-						label="Cover"
-						subLabel="From the player, or looked up on iTunes"
+						label="Picture"
+						subLabel="Cover or app icon (choose above). Off: no picture"
 						value={s.cover}
 						onValueChange={(cover: boolean) => set({ cover })}
 					/>

@@ -15,6 +15,8 @@ import { appLogo, discordImage, lookUpCover, splitTitle } from './cover'
 
 export type Kind = 'auto' | 'listening' | 'watching' | 'playing'
 export type Line = 'song' | 'artist' | 'app'
+/** The big picture: the song's cover (app logo as the badge) or the app's icon. */
+export type Picture = 'cover' | 'app'
 
 export interface Settings {
 	on: boolean
@@ -25,6 +27,7 @@ export interface Settings {
 	showPaused: boolean
 	progress: boolean
 	cover: boolean
+	picture: Picture
 	/** Apps switched off (package names). */
 	off: string[]
 	/** Every app seen playing: package -> name. */
@@ -40,6 +43,7 @@ export const DEFAULTS: Settings = {
 	showPaused: false,
 	progress: true,
 	cover: true,
+	picture: 'cover',
 	off: [],
 	seen: {},
 	appId: '',
@@ -280,16 +284,14 @@ async function withCover(s: Settings, m: Media, activity: any) {
 			if (r.error) log(`App logo: ${r.error}`, true)
 		}
 		update({
-			coverNote: coverId
-				? `Cover from ${from}${logoId ? ', app logo as the badge' : ''}`
-				: logoId
-					? 'No cover found: showing the app logo'
-					: 'No cover found',
+			coverNote: `${coverId ? `Cover from ${from}` : 'No cover found'} · ${logoId ? 'app logo ready' : logo ? "Discord didn't take the app logo" : 'no logo known for this app'}`,
 		})
 		if (coverFor !== want) return activity
 	}
 	const appText = (m.app || m.pkg).slice(0, 128)
-	if (coverId) {
+	if (s.picture === 'app' && logoId) {
+		activity.assets = { large_image: logoId, large_text: fit(appText) }
+	} else if (coverId) {
 		activity.assets = { large_image: coverId }
 		if (m.album) activity.assets.large_text = fit(m.album)
 		if (logoId) Object.assign(activity.assets, { small_image: logoId, small_text: fit(appText) })
