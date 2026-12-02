@@ -18,8 +18,19 @@ import { findModule } from './find'
  * read, those answer "nobody". Results still marked blocked / ignored are handed out unmarked.
  */
 
-const SEARCH_SCREEN =
-	'modules/search/native/components/tabs/SearchTabsLayout.tsx'
+/** Search screens (Discord 356): the layout holding both, the "from:" suggestions, the results. */
+const SEARCH_SCREENS = [
+	'modules/search/native/components/layout/SearchScreenLayout.tsx',
+	'modules/search/native/components/layout/autocomplete/AutocompleteScreen.tsx',
+	'modules/search/native/components/tabs/SearchTabsLayout.tsx',
+]
+/** Search actions whose store work filters blocked / ignored people (mobile and desktop names). */
+const SEARCH_ACTIONS = new Set([
+	'SEARCH_MESSAGES_SUCCESS',
+	'SEARCH_FINISH',
+	'SEARCH_AUTOCOMPLETE_INITIALIZE',
+	'SEARCH_AUTOCOMPLETE_QUERY_UPDATE',
+])
 const BLOCKED = 2
 
 /** Inside a search dispatch or a search store read. */
@@ -36,7 +47,7 @@ const free = () => inSearch > 0 || screensOpen > 0
 export const status = {
 	searches: 0,
 	shown: 0,
-	screen: false,
+	screens: new Set<string>(),
 	store: false,
 	relationships: false,
 }
@@ -167,8 +178,12 @@ function SettingsPage() {
 					subLabel={yes(status.store, 'search for something')}
 				/>
 				<TableRow
-					label="Search screen"
-					subLabel={yes(status.screen, 'open search')}
+					label="Search screens"
+					subLabel={
+						status.screens.size
+							? `${status.screens.size} of ${SEARCH_SCREENS.length} hooked`
+							: 'Not found yet (open search)'
+					}
 				/>
 				<TableRow
 					label="This session"
@@ -185,7 +200,7 @@ export default plugin({
 		storage = jsonStorage
 		blockedToo = jsonStorage?.cache?.blocked !== false
 		// Hooked again on every start (turning the plugin off and on in one session).
-		status.screen = false
+		status.screens = new Set()
 		status.store = false
 		status.relationships = false
 
@@ -193,9 +208,23 @@ export default plugin({
 		if (typeof store?.isIgnored === 'function') {
 			status.relationships = true
 			/** [method, its answer in search, whether it's only about blocked people] */
-			const answers: [string, (real: any) => any, boolean][] = [
+			const answers: [string, (real: any, args: any[]) => any, boolean][] = [
 				['isIgnored', () => false, false],
 				['isBlocked', () => false, true],
+				// Reads the relationship directly, not through isBlocked: hooked on its own.
+				['isBlockedForMessage', () => false, true],
+				['isIgnoredForMessage', () => false, false],
+				// Only ignored people shown: the blocked checks (hooked) still answer as Discord does.
+				[
+					'isBlockedOrIgnored',
+					(_, [id]) => !blockedToo && !!store.isBlocked(id),
+					false,
+				],
+				[
+					'isBlockedOrIgnoredForMessage',
+					(_, [m]) => !blockedToo && !!store.isBlockedForMessage(m),
+					false,
+				],
 				['getIgnoredIDs', () => [], false],
 				['getBlockedIDs', () => [], true],
 				[
@@ -224,21 +253,22 @@ export default plugin({
 									)
 									return real instanceof Set ? new Set(kept) : kept
 								}
-								return inSearchAnswer(real)
+								return inSearchAnswer(real, args)
 							},
 						),
 					)
 		}
 
-		// Results arriving: made as normal messages.
+		// Search store work (results arriving, suggestions rebuilt): nobody blocked / ignored.
 		cleanup(
 			instead(
 				Dispatcher as any,
 				'dispatch',
 				function (this: unknown, args: any[], orig: any) {
-					if (args[0]?.type !== 'SEARCH_FINISH')
-						return Reflect.apply(orig, this, args)
-					status.searches++
+					const type = args[0]?.type
+					if (!SEARCH_ACTIONS.has(type)) return Reflect.apply(orig, this, args)
+					if (type === 'SEARCH_MESSAGES_SUCCESS' || type === 'SEARCH_FINISH')
+						status.searches++
 					return withSearch(() => Reflect.apply(orig, this, args))
 				},
 			),
@@ -294,23 +324,32 @@ export default plugin({
 			) as any,
 		)
 
-		// The search screen: while it's open, nobody is blocked / ignored.
-		cleanup(
-			findModule(SEARCH_SCREEN, [], (mod: any) => {
-				if (status.screen) return
-				const plain = typeof mod?.default === 'function'
-				const host = plain ? mod : mod?.default?.type ? mod.default : undefined
-				const key = plain ? 'default' : 'type'
-				if (!host || typeof host[key] !== 'function') return
-				status.screen = true
-				cleanup(
-					instead(host, key, function (this: unknown, args: any[], orig: any) {
-						useOpenScreen()
-						return Reflect.apply(orig, this, args)
-					}),
-				)
-			}),
-		)
+		// The search screens: while drawing and while open, nobody is blocked / ignored.
+		for (const path of SEARCH_SCREENS)
+			cleanup(
+				findModule(path, [], (mod: any) => {
+					if (status.screens.has(path)) return
+					const plain = typeof mod?.default === 'function'
+					const host = plain
+						? mod
+						: mod?.default?.type
+							? mod.default
+							: undefined
+					const key = plain ? 'default' : 'type'
+					if (!host || typeof host[key] !== 'function') return
+					status.screens.add(path)
+					cleanup(
+						instead(
+							host,
+							key,
+							function (this: unknown, args: any[], orig: any) {
+								useOpenScreen()
+								return withSearch(() => Reflect.apply(orig, this, args))
+							},
+						),
+					)
+				}),
+			)
 
 		cleanup(() => {
 			inSearch = 0
