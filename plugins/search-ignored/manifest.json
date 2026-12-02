@@ -1,0 +1,20 @@
+{
+	"format": 1,
+	"id": "dev.ketsuyumi.search-ignored",
+	"name": "Search Ignored",
+	"description": "Discord's message search shows messages from people you ignored too, instead of hiding them. Only in search: your chats keep hiding them.",
+	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+	"icon": "EyeIcon",
+	"version": "1.0.0",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}
