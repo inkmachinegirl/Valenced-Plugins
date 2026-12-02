@@ -1,5 +1,6 @@
 // Satou's plugins: reads the published index.json, so new plugins show up by themselves.
-const INDEX = 'index.json'
+// Absolute: this page is served as GitHub's 404 page (see scripts/deploy-site.sh), so from any path.
+const INDEX = '/Valenced-Plugins/index.json'
 const RELEASES = 'https://api.github.com/repos/inkmachinegirl/Valenced-Plugins/releases?per_page=100'
 const FRESH_DAYS = 10
 
@@ -132,7 +133,7 @@ function drawList() {
 		<div class="actions">
 			<a class="main" href="${esc(p.url)}" download>get the zip</a>
 			<button type="button" data-copy="${esc(p.id)}">copy id</button>
-			<button type="button" data-copy="${esc(`${location.origin}${location.pathname}#p/${p.id}`)}">share</button>
+			<button type="button" data-copy="${esc(`${location.origin}/Valenced-Plugins/#p/${p.id}`)}">share</button>
 		</div>
 	</div>
 </li>`
