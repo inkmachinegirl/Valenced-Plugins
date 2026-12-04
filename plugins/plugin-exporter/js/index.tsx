@@ -72,7 +72,19 @@ async function readSettings(id: string): Promise<unknown> {
 	}
 }
 
+/**
+ * Plugins and repos are managed through Valenced's hidden API (valenced.hidden), which production
+ * builds only give plugins with Developer Mode on (valenced.app/docs, Hidden API).
+ */
+function needDeveloperMode() {
+	if (!(globalThis as any).valenced?.hidden?.plugins)
+		throw new Error(
+			"Valenced's Developer Mode is off on this phone. Turn it on in Settings › Valenced › Developer Mode, then try again",
+		)
+}
+
 export async function makeBackup(): Promise<Backup> {
+	needDeveloperMode()
 	const plugins: Backup['plugins'] = []
 	for (const p of pList.values() as Iterable<any>) {
 		const meta = getInternalPluginMeta(p)
@@ -91,9 +103,17 @@ export async function makeBackup(): Promise<Backup> {
 	plugins.sort((a, b) => a.name.localeCompare(b.name))
 	let repos: string[] = []
 	try {
-		repos = (await repositories.listRepos()).filter(r => !r.internal).map(r => r.url)
+		repos = (await repositories.listRepos())
+			.filter(r => !r.internal)
+			.map(r => r.url)
 	} catch {}
-	return { format: 'plugin-exporter', version: 1, createdAt: new Date().toISOString(), repos, plugins }
+	return {
+		format: 'plugin-exporter',
+		version: 1,
+		createdAt: new Date().toISOString(),
+		repos,
+		plugins,
+	}
 }
 
 const isCancel = (e: any) => /cancel/i.test(String(e?.code ?? e?.message ?? e))
@@ -101,7 +121,8 @@ const msg = (e: any) => String(e?.message ?? e)
 
 async function saveFile(text: string, name: string): Promise<string> {
 	const files = native('NativeFileModule')
-	if (typeof files?.writeFile !== 'function') throw new Error("couldn't reach Discord's file writer")
+	if (typeof files?.writeFile !== 'function')
+		throw new Error("couldn't reach Discord's file writer")
 	const path = String(await files.writeFile('cache', name, text, 'utf8'))
 	const uri = `file://${encodeURI(path.replace(/^file:\/*/, '/'))}`
 	let screenError: string | undefined
@@ -109,9 +130,16 @@ async function saveFile(text: string, name: string): Promise<string> {
 	const picker = native('RNDocumentPicker')
 	if (typeof picker?.saveDocument === 'function') {
 		try {
-			const picked = await picker.saveDocument({ sourceUris: [uri], fileName: name, mimeType: 'application/json', copy: true })
+			const picked = await picker.saveDocument({
+				sourceUris: [uri],
+				fileName: name,
+				mimeType: 'application/json',
+				copy: true,
+			})
 			const written = await picker.writeDocuments?.(picked)
-			const err = (Array.isArray(written) ? written : []).find((r: any) => r?.error)?.error
+			const err = (Array.isArray(written) ? written : []).find(
+				(r: any) => r?.error,
+			)?.error
 			if (err) throw new Error(String(err))
 			return `Saved ${name}`
 		} catch (e: any) {
@@ -126,10 +154,14 @@ async function saveFile(text: string, name: string): Promise<string> {
 			await media.downloadMediaAssetWithContentType(uri, 0, 'application/json')
 			return `Saved ${name} to Downloads`
 		} catch (e: any) {
-			throw new Error(`Save screen: ${screenError ?? 'unavailable'}; Downloads: ${msg(e)}`)
+			throw new Error(
+				`Save screen: ${screenError ?? 'unavailable'}; Downloads: ${msg(e)}`,
+			)
 		}
 	}
-	throw new Error(`Save screen: ${screenError ?? 'unavailable'}. Use Copy instead`)
+	throw new Error(
+		`Save screen: ${screenError ?? 'unavailable'}. Use Copy instead`,
+	)
 }
 
 /** Reads a picked file (a content:// address), trying each way a phone supports. */
@@ -185,13 +217,23 @@ async function readPicked(picker: any, files: any, item: any): Promise<string> {
 async function pickFile(): Promise<string> {
 	const picker = native('RNDocumentPicker')
 	const files = native('NativeFileModule')
-	if (typeof picker?.pick !== 'function' || typeof files?.readAsset !== 'function')
-		throw new Error("the file picker isn't available; use Restore from clipboard instead")
+	if (
+		typeof picker?.pick !== 'function' ||
+		typeof files?.readAsset !== 'function'
+	)
+		throw new Error(
+			"the file picker isn't available; use Restore from clipboard instead",
+		)
 	let picked: any
 	let lastError: unknown
 	// Simplest options last: some phones' pickers fail on the fuller ones.
 	for (const options of [
-		{ mode: 'open', type: ['*/*'], allowMultiSelection: false, requestLongTermAccess: false },
+		{
+			mode: 'open',
+			type: ['*/*'],
+			allowMultiSelection: false,
+			requestLongTermAccess: false,
+		},
 		{ type: ['*/*'] },
 		{ type: ['application/json', 'text/plain', 'application/octet-stream'] },
 	]) {
@@ -226,13 +268,29 @@ async function copy(text: string, what: string) {
 	)
 }
 
+/** The backup in the text, even with something before or after it (a note's title or date). */
 function parse(text: string): Backup {
-	const b = JSON.parse(text)
-	if (b?.format !== 'plugin-exporter' || !Array.isArray(b?.plugins)) throw new Error("that isn't a Plugin Exporter backup")
+	const start = text.indexOf('{')
+	const end = text.lastIndexOf('}')
+	if (start < 0 || end < start)
+		throw new Error(
+			`that isn't a Plugin Exporter backup (it starts with "${text.trim().slice(0, 30)}")`,
+		)
+	let b: any
+	try {
+		b = JSON.parse(text.slice(start, end + 1))
+	} catch (e: any) {
+		throw new Error(
+			`the backup is cut off or changed (${e?.message ?? e}). Copy or save it again`,
+		)
+	}
+	if (b?.format !== 'plugin-exporter' || !Array.isArray(b?.plugins))
+		throw new Error("that isn't a Plugin Exporter backup")
 	return b
 }
 
 export async function restore(b: Backup, log: (line: string) => void) {
+	needDeveloperMode()
 	const api: any = repositories
 	// 1. Repositories.
 	try {
@@ -241,7 +299,9 @@ export async function restore(b: Backup, log: (line: string) => void) {
 		const missing = b.repos.filter(u => !have.has(u))
 		if (missing.length) {
 			await api.setRepos([
-				...current.filter((r: any) => !r.internal).map((r: any) => ({ url: r.url, enabled: r.enabled })),
+				...current
+					.filter((r: any) => !r.internal)
+					.map((r: any) => ({ url: r.url, enabled: r.enabled })),
 				...missing.map(url => ({ url, enabled: true })),
 			])
 			log(`Added ${missing.length} repo${missing.length === 1 ? '' : 's'}`)
@@ -259,18 +319,22 @@ export async function restore(b: Backup, log: (line: string) => void) {
 			continue
 		}
 		try {
-			const plan = await api.planInstall(p.id, { targets: { [p.id]: { repo: p.repo, channel: p.channel } } })
+			const plan = await api.planInstall(p.id, {
+				targets: { [p.id]: { repo: p.repo, channel: p.channel } },
+			})
 			await api.installFromRepo(plan)
 			installed++
 		} catch (e: any) {
 			log(`${p.name}: couldn't install (${e?.message ?? e})`)
 		}
 	}
-	if (installed) log(`Installed ${installed} plugin${installed === 1 ? '' : 's'}`)
+	if (installed)
+		log(`Installed ${installed} plugin${installed === 1 ? '' : 's'}`)
 	// 3. Settings.
 	let restored = 0
 	for (const p of b.plugins) {
-		if (p.settings === undefined || p.id === 'dev.ketsuyumi.plugin-exporter') continue
+		if (p.settings === undefined || p.id === 'dev.ketsuyumi.plugin-exporter')
+			continue
 		try {
 			await writeFile(storagePath(p.id), JSON.stringify(p.settings))
 			restored++
@@ -278,7 +342,8 @@ export async function restore(b: Backup, log: (line: string) => void) {
 			log(`${p.name}: settings not restored (${e?.message ?? e})`)
 		}
 	}
-	if (restored) log(`Restored settings of ${restored} plugin${restored === 1 ? '' : 's'}`)
+	if (restored)
+		log(`Restored settings of ${restored} plugin${restored === 1 ? '' : 's'}`)
 	// 4. On / off.
 	let switched = 0
 	for (const p of b.plugins) {
@@ -291,7 +356,8 @@ export async function restore(b: Backup, log: (line: string) => void) {
 			switched++
 		} catch {}
 	}
-	if (switched) log(`Turned ${switched} plugin${switched === 1 ? '' : 's'} on or off`)
+	if (switched)
+		log(`Turned ${switched} plugin${switched === 1 ? '' : 's'} on or off`)
 	log(
 		installed
 			? 'Done. Reload Discord, then run this restore once more so the newly installed plugins get switched on or off too.'
@@ -320,18 +386,22 @@ function SettingsPage() {
 			setBusy(false)
 		}
 	}
-	const name = () => `valenced-plugins-${new Date().toISOString().slice(0, 10)}.json`
+	const name = () =>
+		`valenced-plugins-${new Date().toISOString().slice(0, 10)}.json`
 	const restoreFrom = (text: string) => {
 		const b = parse(text)
-		setLines([`Backup from ${b.createdAt.slice(0, 10)}: ${b.plugins.length} plugins, ${b.repos.length} repos`])
+		setLines([
+			`Backup from ${b.createdAt.slice(0, 10)}: ${b.plugins.length} plugins, ${b.repos.length} repos`,
+		])
 		return restore(b, log)
 	}
 	return (
 		<ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 80 }}>
 			<Stack spacing={16}>
 				<Text variant="text-md/normal">
-					Back up every plugin you installed, with its repo, version, on/off state and settings, to one file.
-					Restore it on any phone: missing repos and plugins are added, settings put back.
+					Back up every plugin you installed, with its repo, version, on/off
+					state and settings, to one file. Restore it on any phone: missing
+					repos and plugins are added, settings put back.
 				</Text>
 				<TableRowGroup title="Back up">
 					<TableRow
@@ -361,7 +431,9 @@ function SettingsPage() {
 						onPress={run(async () => {
 							const b = await makeBackup()
 							for (const p of b.plugins) delete p.settings
-							setSummary(`${b.plugins.length} plugins, ${b.repos.length} repos (no settings)`)
+							setSummary(
+								`${b.plugins.length} plugins, ${b.repos.length} repos (no settings)`,
+							)
 							await copy(JSON.stringify(b), 'Plugin list')
 						})}
 					/>
@@ -372,7 +444,11 @@ function SettingsPage() {
 					</Text>
 				) : null}
 				<TableRowGroup title="Restore">
-					<TableRow label="Restore from file" disabled={busy} onPress={run(async () => restoreFrom(await pickFile()))} />
+					<TableRow
+						label="Restore from file"
+						disabled={busy}
+						onPress={run(async () => restoreFrom(await pickFile()))}
+					/>
 					<TableRow
 						label="Restore from clipboard"
 						subLabel="After copying a backup"
