@@ -4,10 +4,11 @@ import { instead } from '@valenced/patcher'
 import { useState } from 'react'
 import { ScrollView } from 'react-native'
 import { pickerDiag, startPicker } from './picker'
+import { reactionDiag, startReactions } from './reaction'
 
 /**
- * Keep Menus Open: app command screens and the emoji / GIF / sticker picker stay open after you
- * send from them (the picker part is in picker.ts).
+ * Keep Menus Open: app command screens, the emoji / GIF / sticker picker and the reaction picker
+ * stay open after you send or react from them (the pickers are in picker.ts and reaction.ts).
  *
  * App commands: after Send on an app command's screen (the App Launcher's command view, e.g.
  * Mudae's /wa), stay on that screen so you can send it again, instead of closing.
@@ -29,8 +30,16 @@ interface Settings {
 	sticker: boolean
 	gif: boolean
 	emoji: boolean
+	/** The reaction picker. */
+	reaction: boolean
 }
-const DEFAULTS: Settings = { on: true, sticker: true, gif: true, emoji: true }
+const DEFAULTS: Settings = {
+	on: true,
+	sticker: true,
+	gif: true,
+	emoji: true,
+	reaction: true,
+}
 let storage: any
 
 /** What the screen receives instead of success: it resets for another send. */
@@ -44,7 +53,8 @@ class StayOpen extends Error {
 function SettingsPage() {
 	const { Stack, Text, TableRow, TableRowGroup, TableSwitchRow } = Design as any
 	const s: Settings = { ...DEFAULTS, ...(storage?.use?.() ?? {}) }
-	const set = (patch: Partial<Settings>) => storage?.set?.({ ...s, ...patch }, true)
+	const set = (patch: Partial<Settings>) =>
+		storage?.set?.({ ...s, ...patch }, true)
 	const [, refresh] = useState(0)
 	const d = pickerDiag
 	return (
@@ -78,12 +88,37 @@ function SettingsPage() {
 					/>
 				</TableRowGroup>
 
+				<TableRowGroup title="Reaction picker">
+					<TableSwitchRow
+						label="Stay open after picking a reaction"
+						subLabel="Add several reactions in a row. Swipe it down or tap outside to close."
+						value={s.reaction}
+						onValueChange={(reaction: boolean) => set({ reaction })}
+					/>
+					<TableRow
+						label="Status"
+						subLabel={`Picker: ${reactionDiag.sheet}\nLast: ${reactionDiag.last}`}
+						onPress={() => refresh(n => n + 1)}
+					/>
+				</TableRowGroup>
+
 				<TableRowGroup title="Picker status (tap to refresh)">
-					<TableRow label="Chat box" subLabel={d.refs} onPress={() => refresh(n => n + 1)} />
-					<TableRow label="Last send" subLabel={d.last} onPress={() => refresh(n => n + 1)} />
+					<TableRow
+						label="Chat box"
+						subLabel={d.refs}
+						onPress={() => refresh(n => n + 1)}
+					/>
+					<TableRow
+						label="Last send"
+						subLabel={d.last}
+						onPress={() => refresh(n => n + 1)}
+					/>
 					<TableRow
 						label="Watched"
-						subLabel={(d.picks.length ? d.picks.join(', ') : 'none yet') + `\nsendStickers: ${d.sendStickers}`}
+						subLabel={
+							(d.picks.length ? d.picks.join(', ') : 'none yet') +
+							`\nsendStickers: ${d.sendStickers}`
+						}
 						onPress={() => refresh(n => n + 1)}
 					/>
 					<TableRow
@@ -93,7 +128,8 @@ function SettingsPage() {
 					/>
 				</TableRowGroup>
 				<Text variant="text-xs/medium" color="text-muted">
-					If the picker still closes, send a sticker, come back here and screenshot this page.
+					If the picker still closes, send a sticker, come back here and
+					screenshot this page.
 				</Text>
 			</Stack>
 		</ScrollView>
@@ -105,19 +141,31 @@ export default plugin<{ jsonStorage: Settings }>({
 	start({ cleanup, jsonStorage }) {
 		storage = jsonStorage
 		startPicker(cleanup, () => ({ ...DEFAULTS, ...(storage?.cache ?? {}) }))
+		startReactions(cleanup, () => (storage?.cache?.reaction ?? true) !== false)
 		cleanup(
 			getModuleWithImportedPath<any>(UTILS, mod => {
 				if (typeof mod?.executeAppLauncherCommand !== 'function') return
 				cleanup(
-					instead(mod, 'executeAppLauncherCommand', function (this: unknown, args: any[], orig: (...a: any[]) => any) {
-						const result = Reflect.apply(orig, this, args)
-						const on = (storage?.cache?.on ?? true) !== false
-						if (!on || args?.[0]?.commandOrigin !== COMMAND_VIEW || typeof result?.then !== 'function') return result
-						const kept = Promise.resolve(result).then(() => Promise.reject(new StayOpen()))
-						// The screen also chains a second .then without a catch; keep that quiet.
-						kept.catch(() => {})
-						return kept
-					}),
+					instead(
+						mod,
+						'executeAppLauncherCommand',
+						function (this: unknown, args: any[], orig: (...a: any[]) => any) {
+							const result = Reflect.apply(orig, this, args)
+							const on = (storage?.cache?.on ?? true) !== false
+							if (
+								!on ||
+								args?.[0]?.commandOrigin !== COMMAND_VIEW ||
+								typeof result?.then !== 'function'
+							)
+								return result
+							const kept = Promise.resolve(result).then(() =>
+								Promise.reject(new StayOpen()),
+							)
+							// The screen also chains a second .then without a catch; keep that quiet.
+							kept.catch(() => {})
+							return kept
+						},
+					),
 				)
 			}),
 			() => {

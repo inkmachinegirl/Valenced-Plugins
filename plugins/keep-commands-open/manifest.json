@@ -2,13 +2,13 @@
 	"format": 1,
 	"id": "dev.ketsuyumi.keep-commands-open",
 	"name": "Keep Menus Open",
-	"description": "App command screens (like Mudae's /wa) and the emoji, GIF and sticker picker stay open after you send, so you can send again without reopening them.",
+	"description": "App command screens (like Mudae's /wa), the emoji, GIF and sticker picker, and the reaction picker stay open after you send or react, so you can go again without reopening them.",
 	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
 	"contributors": [
 		"bleelblep (keep the GIF picker open, from UI Tweaks, GPL-3.0)"
 	],
 	"icon": "StickerIcon",
-	"version": "1.1.0",
+	"version": "1.2.0",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"

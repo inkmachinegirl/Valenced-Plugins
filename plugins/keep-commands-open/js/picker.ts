@@ -32,10 +32,16 @@ const WINDOW = 1500
 
 /** False once the plugin stops: chat boxes wrapped earlier then behave as Discord's own. */
 let active = false
-let settings: () => PickerSettings = () => ({ sticker: true, gif: true, emoji: true })
+let settings: () => PickerSettings = () => ({
+	sticker: true,
+	gif: true,
+	emoji: true,
+})
 
 /** What a pick may still skip: one of each close call, until `until`. */
-let armed: { kind: Kind; until: number; dismiss: boolean; open: boolean } | undefined
+let armed:
+	| { kind: Kind; until: number; dismiss: boolean; open: boolean }
+	| undefined
 
 export const pickerDiag = {
 	refs: 'Not loaded yet (open a chat)',
@@ -45,7 +51,11 @@ export const pickerDiag = {
 	last: 'Nothing sent yet',
 }
 
-const LABEL: Record<Kind, string> = { sticker: 'Sticker', gif: 'GIF', emoji: 'Emoji' }
+const LABEL: Record<Kind, string> = {
+	sticker: 'Sticker',
+	gif: 'GIF',
+	emoji: 'Emoji',
+}
 
 function kindOf(name: string): Kind | undefined {
 	if (/gif/i.test(name)) return 'gif'
@@ -80,11 +90,16 @@ function skip(which: 'dismiss' | 'open'): boolean {
 function wrap(input: any) {
 	if (!input || typeof input !== 'object' || input[WRAPPED]) return
 	const { dismissKeyboard, openSystemKeyboard } = input
-	if (typeof dismissKeyboard !== 'function' && typeof openSystemKeyboard !== 'function') return
+	if (
+		typeof dismissKeyboard !== 'function' &&
+		typeof openSystemKeyboard !== 'function'
+	)
+		return
 	input[WRAPPED] = true
 
 	const names: string[] = []
-	for (const key of Object.keys(input)) if (typeof input[key] === 'function') names.push(key)
+	for (const key of Object.keys(input))
+		if (typeof input[key] === 'function') names.push(key)
 	pickerDiag.methods = names
 	pickerDiag.refs = 'Found'
 
@@ -128,7 +143,6 @@ function wrapRefs(refs: any) {
 		}, 0)
 }
 
-
 /** Starts keeping the picker open; [read] gives the current switches. */
 export function startPicker(
 	cleanup: (...fns: Array<() => unknown>) => unknown,
@@ -156,19 +170,22 @@ export function startPicker(
 	// Stickers may be sent straight from the picker: count those as sticker picks too.
 	let stickersDone = false
 	cleanup(
-		getModules((withProps as any)('sendStickers', 'sendMessage'), (mod: any) => {
-			if (stickersDone || typeof mod?.sendStickers !== 'function') return
-			stickersDone = true
-			pickerDiag.sendStickers = 'Found'
-			cleanup(
-				before(mod, 'sendStickers', (args: any) => {
-					try {
-						arm('sticker')
-					} catch {}
-					return args
-				}),
-			)
-		}) as any,
+		getModules(
+			(withProps as any)('sendStickers', 'sendMessage'),
+			(mod: any) => {
+				if (stickersDone || typeof mod?.sendStickers !== 'function') return
+				stickersDone = true
+				pickerDiag.sendStickers = 'Found'
+				cleanup(
+					before(mod, 'sendStickers', (args: any) => {
+						try {
+							arm('sticker')
+						} catch {}
+						return args
+					}),
+				)
+			},
+		) as any,
 	)
 	cleanup(() => {
 		active = false
