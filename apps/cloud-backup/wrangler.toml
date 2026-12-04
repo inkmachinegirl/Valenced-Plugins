@@ -1,0 +1,14 @@
+# Satou's Cloud Backup (see worker.js). Deploy: npx wrangler deploy (from this folder).
+name = "satou-cloud-backup"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# Filled in after `npx wrangler kv namespace create BACKUPS` prints the namespace id.
+[[kv_namespaces]]
+binding = "BACKUPS"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+[vars]
+# The Discord application's ID (public). The client secret is set as a secret, not here:
+#   npx wrangler secret put DISCORD_CLIENT_SECRET   (or in the dashboard, as a Secret)
+DISCORD_CLIENT_ID = "REPLACE_WITH_DISCORD_APPLICATION_ID"

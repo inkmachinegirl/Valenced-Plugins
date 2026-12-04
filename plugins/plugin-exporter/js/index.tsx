@@ -1,5 +1,8 @@
 /// <reference types="@valenced/types/hidden" />
-import { ToastActionCreators } from '@valenced/discord/actions'
+import {
+	AlertActionCreators,
+	ToastActionCreators,
+} from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
 import { Clipboard } from '@valenced/externals/react-native-clipboard'
 import { exists, readFile, writeFile } from '@valenced/modules/native/fs'
@@ -15,6 +18,7 @@ import * as repositories from '@valenced/plugins/_/repositories'
 import { pluginStorageDirFor } from '@valenced/plugins/constants'
 import { useState } from 'react'
 import { ScrollView, TurboModuleRegistry } from 'react-native'
+import * as cloud from './cloud'
 
 /**
  * Plugin Exporter: back up your plugins and restore them, from this plugin's settings.
@@ -28,7 +32,28 @@ import { ScrollView, TurboModuleRegistry } from 'react-native'
  * Restoring adds missing repos, installs missing plugins from their repos (planInstall +
  * installFromRepo, as Valenced's own installer does), writes each plugin's settings back and turns
  * each one on or off as it was. Settings are read by plugins when they start, so reload after.
+ *
+ * The same backup can live in the cloud instead (cloud.ts): Authorize with Discord once, then Back
+ * up to cloud / Restore from cloud, optionally backed up by itself once a day.
  */
+
+const OWN_ID = 'dev.ketsuyumi.plugin-exporter'
+
+interface Settings {
+	/** The cloud sign-in (kept out of backups). */
+	cloud?: cloud.CloudSignIn
+	/** Back up to the cloud by itself, at most once a day. */
+	auto: boolean
+	/** When the cloud last got a backup from this phone. */
+	lastUpload?: number
+	/** What the last automatic backup did. */
+	autoStatus?: string
+}
+const DEFAULTS: Settings = { auto: true }
+let storage: any
+const settings = (): Settings => ({ ...DEFAULTS, ...(storage?.cache ?? {}) })
+const saveSettings = (patch: Partial<Settings>) =>
+	storage?.set?.({ ...settings(), ...patch }, true)
 
 interface Backup {
 	format: 'plugin-exporter'
@@ -97,7 +122,8 @@ export async function makeBackup(): Promise<Backup> {
 			enabled: isPluginEnabledInActiveSlot(p),
 			repo: meta.source?.repo ?? null,
 			channel: meta.source?.channel,
-			settings: await readSettings(id),
+			// Its own settings hold the cloud sign-in: never put that in a backup.
+			settings: id === OWN_ID ? undefined : await readSettings(id),
 		})
 	}
 	plugins.sort((a, b) => a.name.localeCompare(b.name))
@@ -333,8 +359,7 @@ export async function restore(b: Backup, log: (line: string) => void) {
 	// 3. Settings.
 	let restored = 0
 	for (const p of b.plugins) {
-		if (p.settings === undefined || p.id === 'dev.ketsuyumi.plugin-exporter')
-			continue
+		if (p.settings === undefined || p.id === OWN_ID) continue
 		try {
 			await writeFile(storagePath(p.id), JSON.stringify(p.settings))
 			restored++
@@ -348,7 +373,7 @@ export async function restore(b: Backup, log: (line: string) => void) {
 	let switched = 0
 	for (const p of b.plugins) {
 		const plugin = pList.get(p.id)
-		if (!plugin || p.id === 'dev.ketsuyumi.plugin-exporter') continue
+		if (!plugin || p.id === OWN_ID) continue
 		try {
 			if (isPluginEnabledInActiveSlot(plugin) === p.enabled) continue
 			if (p.enabled) await enablePluginInActiveSlot(plugin, true)
@@ -362,6 +387,198 @@ export async function restore(b: Backup, log: (line: string) => void) {
 		installed
 			? 'Done. Reload Discord, then run this restore once more so the newly installed plugins get switched on or off too.'
 			: 'Done. Reload Discord so every plugin picks up its settings.',
+	)
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+function ago(ms: number): string {
+	const min = Math.round((Date.now() - ms) / 60_000)
+	if (min < 1) return 'just now'
+	if (min < 60) return `${plural(min, 'minute')} ago`
+	const h = Math.round(min / 60)
+	if (h < 24) return `${plural(h, 'hour')} ago`
+	return `${plural(Math.round(h / 24), 'day')} ago`
+}
+
+/** Runs [fn] with the cloud sign-in; forgets the sign-in if the server no longer knows it. */
+async function withSignIn<T>(fn: (token: string) => Promise<T>): Promise<T> {
+	const signIn = settings().cloud
+	if (!signIn) throw new Error('Authorize with Discord first')
+	try {
+		return await fn(signIn.token)
+	} catch (e) {
+		if (cloud.signedOut(e)) {
+			await saveSettings({ cloud: undefined })
+			throw new Error('signed out of the cloud: Authorize with Discord again')
+		}
+		throw e
+	}
+}
+
+/** Backs up to the cloud; returns what was sent. */
+async function uploadNow(): Promise<string> {
+	const b = await makeBackup()
+	const text = JSON.stringify(b)
+	const at = await withSignIn(token => cloud.upload(token, text))
+	await saveSettings({ lastUpload: at })
+	return `${plural(b.plugins.length, 'plugin')}, ${plural(b.repos.length, 'repo')} (${Math.max(1, Math.round(text.length / 1024))} KB)`
+}
+
+/** Once a day, if switched on: a fresh backup goes to the cloud by itself. */
+async function autoBackup() {
+	const s = settings()
+	if (!cloud.CLOUD_URL || !s.auto || !s.cloud) return
+	if (s.lastUpload && Date.now() - s.lastUpload < 20 * 3600_000) return
+	if (!(globalThis as any).valenced?.hidden?.plugins) {
+		await saveSettings({
+			autoStatus: "Skipped: Valenced's Developer Mode is off",
+		})
+		return
+	}
+	try {
+		const what = await uploadNow()
+		await saveSettings({ autoStatus: `Backed up by itself: ${what}` })
+	} catch (e: any) {
+		await saveSettings({ autoStatus: `Couldn't back up by itself: ${msg(e)}` })
+	}
+}
+
+function confirm(
+	title: string,
+	content: string,
+	action: string,
+	onPress: () => unknown,
+	destructive = false,
+) {
+	const { AlertModal, AlertActionButton, Stack } = Design as any
+	;(AlertActionCreators as any).openAlert(
+		'plugin-exporter-confirm',
+		<AlertModal
+			title={title}
+			content={content}
+			actions={
+				<Stack>
+					<AlertActionButton
+						text={action}
+						variant={destructive ? 'destructive' : 'primary'}
+						onPress={onPress}
+					/>
+					<AlertActionButton text="Cancel" variant="secondary" />
+				</Stack>
+			}
+		/>,
+	)
+}
+
+function CloudRows({
+	busy,
+	run,
+	restoreFrom,
+}: {
+	busy: boolean
+	run: (fn: () => Promise<void>) => () => Promise<void>
+	restoreFrom: (text: string) => Promise<void>
+}) {
+	const { TableRow, TableRowGroup, TableSwitchRow } = Design as any
+	const s: Settings = { ...DEFAULTS, ...(storage?.use?.() ?? {}) }
+	if (!cloud.CLOUD_URL)
+		return (
+			<TableRowGroup title="Cloud">
+				<TableRow
+					label="Cloud backup isn't set up yet"
+					subLabel="Use a file or the clipboard below for now"
+				/>
+			</TableRowGroup>
+		)
+	if (!s.cloud)
+		return (
+			<TableRowGroup title="Cloud">
+				<TableRow
+					label="Authorize with Discord"
+					subLabel="Keep your backup online, tied to your Discord account: no file needed. On a new phone, authorize again and restore."
+					disabled={busy}
+					onPress={() =>
+						confirm(
+							"Authorize Satou's Cloud Backup?",
+							"It sees your Discord username and ID, nothing else (it can't read your messages or act as you). Your backup, with your plugins' settings, is kept on Satou's server.",
+							'Authorize',
+							run(async () => {
+								const signIn = await cloud.signIn()
+								await saveSettings({ cloud: signIn })
+								toast(`Signed in as ${signIn.user.username}`)
+							}),
+						)
+					}
+				/>
+			</TableRowGroup>
+		)
+	const token = s.cloud.token
+	return (
+		<TableRowGroup title={`Cloud: ${s.cloud.user.username}`}>
+			<TableRow
+				label="Back up to cloud"
+				subLabel={
+					s.lastUpload
+						? `Last backup from this phone: ${ago(s.lastUpload)}`
+						: 'Not backed up from this phone yet'
+				}
+				disabled={busy}
+				onPress={run(async () => toast(`Backed up: ${await uploadNow()}`))}
+			/>
+			<TableRow
+				label="Restore from cloud"
+				subLabel="Adds missing repos and plugins and puts settings back"
+				disabled={busy}
+				onPress={run(async () => {
+					const got = await withSignIn(cloud.download)
+					if (!got)
+						throw new Error(
+							'no backup in the cloud yet: Back up to cloud first',
+						)
+					await restoreFrom(got.text)
+				})}
+			/>
+			<TableSwitchRow
+				label="Back up by itself every day"
+				subLabel={
+					s.autoStatus ?? 'A little after Discord starts, at most once a day'
+				}
+				value={s.auto}
+				onValueChange={(auto: boolean) => saveSettings({ auto })}
+			/>
+			<TableRow
+				label="Sign out"
+				subLabel="Your backup stays in the cloud"
+				disabled={busy}
+				onPress={run(async () => {
+					await cloud.signOut(token)
+					await saveSettings({
+						cloud: undefined,
+						lastUpload: undefined,
+						autoStatus: undefined,
+					})
+					toast('Signed out')
+				})}
+			/>
+			<TableRow
+				label="Delete my cloud backup"
+				disabled={busy}
+				onPress={() =>
+					confirm(
+						'Delete your cloud backup?',
+						"It's removed from the server for good. Backups you saved as files aren't touched.",
+						'Delete',
+						run(async () => {
+							await withSignIn(cloud.remove)
+							await saveSettings({ lastUpload: undefined })
+							toast('Cloud backup deleted')
+						}),
+						true,
+					)
+				}
+			/>
+		</TableRowGroup>
 	)
 }
 
@@ -388,7 +605,7 @@ function SettingsPage() {
 	}
 	const name = () =>
 		`valenced-plugins-${new Date().toISOString().slice(0, 10)}.json`
-	const restoreFrom = (text: string) => {
+	const restoreFrom = (text: string): Promise<void> => {
 		const b = parse(text)
 		setLines([
 			`Backup from ${b.createdAt.slice(0, 10)}: ${b.plugins.length} plugins, ${b.repos.length} repos`,
@@ -400,9 +617,10 @@ function SettingsPage() {
 			<Stack spacing={16}>
 				<Text variant="text-md/normal">
 					Back up every plugin you installed, with its repo, version, on/off
-					state and settings, to one file. Restore it on any phone: missing
-					repos and plugins are added, settings put back.
+					state and settings, to the cloud or a file. Restore it on any phone:
+					missing repos and plugins are added, settings put back.
 				</Text>
+				<CloudRows busy={busy} run={run} restoreFrom={restoreFrom} />
 				<TableRowGroup title="Back up">
 					<TableRow
 						label="Save backup file"
@@ -468,7 +686,18 @@ function SettingsPage() {
 	)
 }
 
-export default plugin({
-	start() {},
+export default plugin<{ jsonStorage: Settings }>({
+	jsonStorage: { load: true, default: DEFAULTS },
+	start({ cleanup, jsonStorage }) {
+		storage = jsonStorage
+		// Wait until Discord has settled, then check now and then while it stays open.
+		const first = setTimeout(() => void autoBackup(), 90_000)
+		const every = setInterval(() => void autoBackup(), 6 * 3600_000)
+		cleanup(() => {
+			clearTimeout(first)
+			clearInterval(every)
+			storage = undefined
+		})
+	},
 	SettingsComponent: SettingsPage,
 })
