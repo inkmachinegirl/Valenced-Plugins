@@ -1,3 +1,4 @@
+import { lookupModuleWithImportedPath } from '@valenced/discord/utils/modules/finders'
 import { lookupModule } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
 
@@ -6,12 +7,12 @@ import { withProps } from '@valenced/modules/finders/filters'
  * repo, a Cloudflare Worker), tied to your Discord account, so a new phone only needs
  * "Authorize with Discord" and "Restore from cloud". No file, no clipboard.
  *
- * Signing in works like any "Authorize" button for a Discord app (CloudSync's idea): Discord's
- * own authorize request (POST /oauth2/authorize, the one Discord's Authorize screen sends, scope
- * `identify` only) is sent through Discord's own request helper, which signs it as you. Discord
- * answers with the app's redirect address carrying a one-time code; the server swaps that code
- * for your Discord ID and gives back a sign-in token, which this plugin keeps in its own settings
- * (never in a backup).
+ * Signing in is Discord's own Authorize screen, as in CloudSync and Decor (opened with Discord's
+ * openOAuth2Modal, scope `identify` only). If a Discord update ever removes that helper, the
+ * plugin asks itself and sends the same request the screen sends (POST /oauth2/authorize) through
+ * Discord's request helper. Discord answers with the app's redirect address carrying a one-time
+ * code; the server swaps that code for your Discord ID and gives back a sign-in token, which this
+ * plugin keeps in its own settings (never in a backup).
  */
 
 /** The server. Empty until it's deployed: the cloud buttons then say so. */
@@ -75,14 +76,60 @@ async function call(path: string, init: RequestInit = {}, token?: string) {
 	return { body, text, res }
 }
 
-/** Authorize with Discord: Discord confirms who you are to the server, which signs you in. */
-export async function signIn(): Promise<CloudSignIn> {
-	const { body: info } = await call('/')
-	const clientId = String(info?.clientId ?? '')
-	if (!/^\d{15,}$/.test(clientId))
-		throw new Error(
-			"the cloud server isn't finished setting up (no Discord app ID)",
-		)
+/** Discord's helper that opens its own Authorize screen (utils/native/ApplicationUtils.tsx). */
+function authorizeScreen(): ((props: object) => void) | undefined {
+	try {
+		const [byPath] = lookupModuleWithImportedPath<any>(
+			'utils/native/ApplicationUtils.tsx',
+		) as any[]
+		if (typeof byPath?.openOAuth2Modal === 'function')
+			return p => byPath.openOAuth2Modal(p)
+		const [found] = lookupModule(
+			(withProps as any)('openOAuth2Modal'),
+		) as unknown as [any]
+		if (typeof found?.openOAuth2Modal === 'function')
+			return p => found.openOAuth2Modal(p)
+	} catch {}
+	return undefined
+}
+
+/**
+ * Discord's Authorize screen, as CloudSync and Decor open it: the app's name and icon, what it
+ * may see (identify), Cancel / Authorize. Resolves with Discord's answer, the redirect address.
+ */
+function viaScreen(
+	open: (props: object) => void,
+	clientId: string,
+): Promise<string> {
+	return new Promise((resolve, reject) => {
+		let done = false
+		const finish = (fn: () => void) => {
+			if (done) return
+			done = true
+			fn()
+		}
+		open({
+			clientId,
+			redirectUri: `${CLOUD_URL}/callback`,
+			scopes: ['identify'],
+			responseType: 'code',
+			callback(res: any) {
+				finish(() => {
+					if (res?.canceled) reject(new Error('cancelled'))
+					else if (res?.location) resolve(String(res.location))
+					else reject(new Error('Discord gave no answer'))
+				})
+			},
+			// Called after the callback when authorized; alone when the screen was closed.
+			dismissOAuthModal() {
+				setTimeout(() => finish(() => reject(new Error('cancelled'))), 500)
+			},
+		})
+	})
+}
+
+/** The same request the Authorize screen sends, for when the screen can't be opened. */
+async function viaRequest(clientId: string): Promise<string> {
 	let location: string | undefined
 	try {
 		const res = await http().post({
@@ -101,6 +148,27 @@ export async function signIn(): Promise<CloudSignIn> {
 	}
 	if (!location)
 		throw new Error('Discord gave no answer to the authorize request')
+	return location
+}
+
+/**
+ * Authorize with Discord: Discord confirms who you are to the server, which signs you in.
+ * [confirm] is asked only if Discord's own Authorize screen can't be opened.
+ */
+export async function signIn(
+	confirm: () => Promise<boolean>,
+): Promise<CloudSignIn> {
+	const { body: info } = await call('/')
+	const clientId = String(info?.clientId ?? '')
+	if (!/^\d{15,}$/.test(clientId))
+		throw new Error(
+			"the cloud server isn't finished setting up (no Discord app ID)",
+		)
+	const open = authorizeScreen()
+	let location: string
+	if (open) location = await viaScreen(open, clientId)
+	else if (await confirm()) location = await viaRequest(clientId)
+	else throw new Error('cancelled')
 	// React Native's URL can't read query strings, so split it by hand.
 	const q = location.indexOf('?')
 	const base = q < 0 ? location : location.slice(0, q)

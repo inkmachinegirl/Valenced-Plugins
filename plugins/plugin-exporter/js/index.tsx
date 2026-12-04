@@ -450,6 +450,7 @@ function confirm(
 	action: string,
 	onPress: () => unknown,
 	destructive = false,
+	onCancel?: () => unknown,
 ) {
 	const { AlertModal, AlertActionButton, Stack } = Design as any
 	;(AlertActionCreators as any).openAlert(
@@ -464,11 +465,35 @@ function confirm(
 						variant={destructive ? 'destructive' : 'primary'}
 						onPress={onPress}
 					/>
-					<AlertActionButton text="Cancel" variant="secondary" />
+					<AlertActionButton
+						text="Cancel"
+						variant="secondary"
+						onPress={onCancel}
+					/>
 				</Stack>
 			}
 		/>,
 	)
+}
+
+/** Asked only when Discord's own Authorize screen can't be opened. */
+function askInstead(): Promise<boolean> {
+	return new Promise(resolve => {
+		// Closing the alert without a button press counts as Cancel after a while.
+		const timer = setTimeout(() => resolve(false), 120_000)
+		const answer = (yes: boolean) => () => {
+			clearTimeout(timer)
+			resolve(yes)
+		}
+		confirm(
+			"Authorize Satou's Cloud Backup?",
+			"It sees your Discord username and ID, nothing else (it can't read your messages or act as you). Your backup, with your plugins' settings, is kept on Satou's server.",
+			'Authorize',
+			answer(true),
+			false,
+			answer(false),
+		)
+	})
 }
 
 function CloudRows({
@@ -496,20 +521,13 @@ function CloudRows({
 			<TableRowGroup title="Cloud">
 				<TableRow
 					label="Authorize with Discord"
-					subLabel="Keep your backup online, tied to your Discord account: no file needed. On a new phone, authorize again and restore."
+					subLabel="Keep your backup online, tied to your Discord account: no file needed. On a new phone, authorize again and restore. Your backup, with your plugins' settings, is kept on Satou's server."
 					disabled={busy}
-					onPress={() =>
-						confirm(
-							"Authorize Satou's Cloud Backup?",
-							"It sees your Discord username and ID, nothing else (it can't read your messages or act as you). Your backup, with your plugins' settings, is kept on Satou's server.",
-							'Authorize',
-							run(async () => {
-								const signIn = await cloud.signIn()
-								await saveSettings({ cloud: signIn })
-								toast(`Signed in as ${signIn.user.username}`)
-							}),
-						)
-					}
+					onPress={run(async () => {
+						const signIn = await cloud.signIn(askInstead)
+						await saveSettings({ cloud: signIn })
+						toast(`Signed in as ${signIn.user.username}`)
+					})}
 				/>
 			</TableRowGroup>
 		)
