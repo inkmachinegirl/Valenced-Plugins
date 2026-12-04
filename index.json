@@ -1551,14 +1551,14 @@
     },
     "dev.ketsuyumi.keep-commands-open": {
       "name": "Keep Menus Open",
-      "description": "App command screens (like Mudae's /wa) and the emoji, GIF and sticker picker stay open after you send, so you can send again without reopening them.",
+      "description": "App command screens (like Mudae's /wa), the emoji, GIF and sticker picker, and the reaction picker stay open after you send or react, so you can go again without reopening them.",
       "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
       "contributors": [
         "bleelblep (keep the GIF picker open, from UI Tweaks, GPL-3.0)"
       ],
       "icon": "StickerIcon",
       "channels": {
-        "latest": "1.1.0"
+        "latest": "1.2.0"
       },
       "versions": {
         "1.0.0": {
@@ -1578,6 +1578,19 @@
           "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.keep-commands-open@1.1.0.zip",
           "sha256": "04475ea75304c594fc58e378950fd8cbb93b287fdd560f89c215d422083673d8",
           "size": 3570,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.2.0": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.keep-commands-open@1.2.0.zip",
+          "sha256": "de8e37ab8064e4418fc065166a308182dba183def2ff7eac3fd4aaf9f90dafa7",
+          "size": 4026,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
