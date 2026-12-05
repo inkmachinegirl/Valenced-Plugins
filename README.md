@@ -151,15 +151,18 @@ plugin leaves the grid on and scales the width it fills, the row's `constrainedW
 
 GIFs you pick in the GIF picker are sent at sticker size, for everyone: not just on your phone, like display-only
 plugins. A picked GIF is normally sent as a Tenor/Giphy link, which every app shows big; here it's remade on your
-phone as a real GIF file that fits a 160 px square (the size of Discord's stickers; 128, 200 and 240 px are options)
-and sent as an attachment, which Discord shows at its own size.
+phone as a GIF that fits a 160 px square (the size of Discord's stickers; 128, 200 and 240 px are options) and sent
+as a link to that small file. Discord draws an image link at the image's own size (it only ever shrinks it), and a
+message that is only an image link shows just the image. (It isn't sent as an upload: Discord's phone app stretches
+uploads to the message's width, however small they are.)
 
-The pick is caught on the chat box's `handleSelectGIF`, so the link isn't sent. The picker's own copy of the GIF (an
-MP4 for most results, a GIF or WebP for some favorites) is downloaded and redrawn in a WebView: videos frame by frame
-at 20 fps, GIFs and WebPs with `ImageDecoder` keeping each frame's timing, up to 15 seconds. The GIF encoder is Tweet to
-GIF's; see-through GIFs stay see-through. The file is attached like a gallery pick and sent with the chat box's own
-send, so a reply stays a reply (or it waits in the message box, if "Send right away" is off).
-
+The pick is caught on the chat box's `handleSelectGIF`, so the Tenor link isn't sent. The picker's own copy of the
+GIF (an MP4 for most results, a GIF or WebP for some favorites) is downloaded and redrawn in a WebView: videos frame
+by frame at 20 fps, GIFs and WebPs with `ImageDecoder` keeping each frame's timing, up to 15 seconds. The GIF encoder
+is Tweet to GIF's; see-through GIFs stay see-through. The file is uploaded the way Discord uploads, through Discord's
+own request helper, to a private group chat with only you in it ("Sticker GIFs", made the first time), and its link
+is sent through the original `handleSelectGIF`, so replies work as for any GIF. Deleting a GIF in that chat breaks it
+where it was sent.
 ### Sekai Stickers (`dev.ketsuyumi.sekai-stickers`)
 
 bleelblep's Sekai Stickers (CC0), ported to Valenced by Satou. A **Sekai** tab in the emoji, GIF and sticker picker

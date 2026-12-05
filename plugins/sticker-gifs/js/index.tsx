@@ -1,14 +1,11 @@
-import {
-	AlertActionCreators,
-	ToastActionCreators,
-} from '@valenced/discord/actions'
+import { AlertActionCreators } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
 import { Stores } from '@valenced/discord/flux'
 import { useEffect, useRef, useState } from 'react'
 import { ScrollView, TurboModuleRegistry, View } from 'react-native'
 import { PAGE_HTML } from './page'
 import { pickerDiag, startPicker } from './picker'
-import { attachImage, watchUploads } from './upload'
+import { STORAGE_NAME, storageChat, upload } from './storage'
 import { findWebView } from './webview'
 import type { ChatBox, PickedGif } from './picker'
 
@@ -16,24 +13,24 @@ import type { ChatBox, PickedGif } from './picker'
  * Sticker GIFs: GIFs you pick in the GIF picker are sent at sticker size, for everyone.
  *
  * Normally a picked GIF is sent as a Tenor/Giphy link, and every app shows that link big. Here the
- * GIF is remade on your phone as a real GIF file that fits in a sticker-sized square (160 px, like
- * Discord's stickers), and sent as an attachment. Discord shows small images at their own size, so
- * it's sticker-sized for everyone, on every app.
+ * GIF is remade on your phone as a GIF file that fits in a sticker-sized square (160 px, like
+ * Discord's stickers) and sent as a link to that file, which every app draws at the file's own
+ * size. (Not as an upload: the phone app stretches uploads to the message's width.)
  *
- * 1. picker.ts catches the pick (the link isn't sent).
+ * 1. picker.ts catches the pick (the Tenor link isn't sent).
  * 2. The GIF (its MP4, GIF or WebP) is downloaded and remade in a WebView (page.ts).
- * 3. The file is attached like a gallery pick (upload.ts) and sent with the chat box's own send
- *    button, so a reply you were writing stays a reply.
+ * 3. storage.ts uploads it to your private "Sticker GIFs" chat, and its link is sent where you
+ *    picked the GIF, the way Discord sends a GIF's link (a reply stays a reply).
  */
 
 interface Settings {
 	on: boolean
 	/** Longest side, px. */
 	size: number
-	/** Send right away, or leave it in the message box. */
-	sendNow: boolean
+	/** The private chat the GIFs are uploaded to (made on first use). */
+	storageId?: string
 }
-const DEFAULTS: Settings = { on: true, size: 160, sendNow: true }
+const DEFAULTS: Settings = { on: true, size: 160 }
 const SIZES: Array<[number, string, string?]> = [
 	[128, 'Small', '128 px'],
 	[160, 'Sticker', "160 px, the size of Discord's stickers"],
@@ -46,15 +43,6 @@ const MAX_SECONDS = 15
 
 let storage: any
 const settings = (): Settings => ({ ...DEFAULTS, ...(storage?.cache ?? {}) })
-
-function toast(text: string, critical = false) {
-	try {
-		;(ToastActionCreators as any).open('sticker-gifs', {
-			text,
-			variant: critical ? 'critical' : 'success',
-		})
-	} catch {}
-}
 
 const files = (): any => {
 	try {
@@ -163,7 +151,6 @@ interface Job {
 	channelId: string
 	box: ChatBox
 	size: number
-	sendNow: boolean
 }
 
 let jobCount = 0
@@ -227,23 +214,15 @@ function JobView({ job, close }: { job: Job; close: () => void }) {
 					'base64',
 				),
 			).replace(/^file:\/\//, '')
-			attachImage(
-				{ path, width: done.width, height: done.height, mime: 'image/gif' },
-				job.channelId,
+			if (!alive.current) return
+			setStatus('Uploading…')
+			const chatId = await storageChat(settings().storageId, id =>
+				storage?.set?.({ ...settings(), storageId: id }, true),
 			)
+			const url = await upload(chatId, { path, name, size: done.bytes })
+			if (!alive.current) return
 			close()
-			if (!job.sendNow) {
-				toast('Sticker-size GIF added to your message. Tap send!')
-				return
-			}
-			// The attachment lands in the message box first; then it's sent like tapping send.
-			setTimeout(() => {
-				try {
-					job.box.send()
-				} catch (e: any) {
-					toast(`It's in your message box: tap send (${e?.message ?? e})`, true)
-				}
-			}, 500)
+			job.box.sendLink(url)
 		}
 		run().catch(e => {
 			if (alive.current) setError(e?.message ?? String(e))
@@ -338,7 +317,7 @@ function onPick(gif: PickedGif, box: ChatBox): boolean {
 	const url = sourceOf(gif)
 	const channelId = (Stores as any).SelectedChannelStore?.getChannelId?.()
 	if (!url || !channelId) return false
-	startJob({ url, channelId, box, size: s.size, sendNow: s.sendNow })
+	startJob({ url, channelId, box, size: s.size })
 	return true
 }
 
@@ -353,7 +332,8 @@ function SettingsPage() {
 				<Text variant="text-sm/medium" color="text-muted">
 					GIFs you pick in the GIF picker are remade on your phone as small GIF
 					files and sent at sticker size. Everyone sees them small, on every
-					app, not only you.
+					app, not only you. Each one is kept in a private chat with only you in
+					it, and sent from there as a link.
 				</Text>
 				<TableRowGroup title="GIFs">
 					<TableSwitchRow
@@ -361,12 +341,6 @@ function SettingsPage() {
 						subLabel="Off: GIFs are sent as links, full size, as usual"
 						value={s.on}
 						onValueChange={(on: boolean) => set({ on })}
-					/>
-					<TableSwitchRow
-						label="Send right away"
-						subLabel="Like tapping send: anything you typed goes with it. Off: it waits in your message box"
-						value={s.sendNow}
-						onValueChange={(sendNow: boolean) => set({ sendNow })}
 					/>
 				</TableRowGroup>
 				<TableRowGroup title="Size">
@@ -381,6 +355,14 @@ function SettingsPage() {
 				</TableRowGroup>
 				<TableRowGroup title="Status">
 					<TableRow label="GIF picker" subLabel={pickerDiag.status} />
+					<TableRow
+						label={`Private ${STORAGE_NAME} chat`}
+						subLabel={
+							s.storageId
+								? 'Made: your GIFs are uploaded there. Deleting them there breaks them where you sent them'
+								: 'Made the first time you send a GIF: a group chat with only you in it'
+						}
+					/>
 				</TableRowGroup>
 				<Text variant="text-xs/medium" color="text-muted">
 					GIFs longer than {MAX_SECONDS} seconds are cut there. The size is the
@@ -395,7 +377,6 @@ export default plugin<{ jsonStorage: Settings }>({
 	jsonStorage: { load: true, default: DEFAULTS },
 	start({ cleanup, jsonStorage }) {
 		storage = jsonStorage
-		cleanup(watchUploads('[Sticker GIFs]'))
 		startPicker(cleanup, onPick)
 		cleanup(() => {
 			storage = undefined

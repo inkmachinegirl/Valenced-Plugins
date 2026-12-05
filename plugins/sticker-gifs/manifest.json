@@ -2,11 +2,11 @@
 	"format": 1,
 	"id": "dev.ketsuyumi.sticker-gifs",
 	"name": "Sticker GIFs",
-	"description": "GIFs you pick in the GIF picker are sent at sticker size for everyone, not only you: each one is remade on your phone as a small GIF file (160 px, like a sticker) and sent as an attachment.",
+	"description": "GIFs you pick in the GIF picker are sent at sticker size for everyone, not only you: each one is remade on your phone as a small GIF (160 px, like a sticker), kept in a private chat with only you in it, and sent as a link.",
 	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
 	"contributors": ["dxckie (finding Discord's WebView, GPL-3.0)"],
 	"icon": "GifIcon",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
