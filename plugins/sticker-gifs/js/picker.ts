@@ -35,8 +35,13 @@ export interface ChatBox {
 
 let active = false
 let onPick: (gif: PickedGif, box: ChatBox) => boolean = () => false
+let onError: (e: unknown) => void = () => {}
 
-export const pickerDiag = { status: 'Waiting for a chat box (open a chat)' }
+export const pickerDiag = {
+	status: 'Waiting for a chat box (open a chat)',
+	/** What happened to the last GIF picked, shown in the settings. */
+	last: 'None picked since Discord started',
+}
 
 function wrap(input: any) {
 	if (!input || typeof input !== 'object' || input[WRAPPED]) return
@@ -50,9 +55,17 @@ function wrap(input: any) {
 		},
 	}
 	input.handleSelectGIF = function (this: unknown, ...args: any[]) {
-		try {
-			if (active && onPick(args[0] ?? {}, box)) return undefined
-		} catch {}
+		if (active) {
+			try {
+				if (onPick(args[0] ?? {}, box)) return undefined
+			} catch (e) {
+				// The GIF still goes out as usual, but say why it wasn't made small.
+				pickerDiag.last = `Sent as usual: error (${(e as any)?.message ?? e})`
+				try {
+					onError(e)
+				} catch {}
+			}
+		}
 		return Reflect.apply(orig, this, args)
 	}
 }
@@ -60,8 +73,10 @@ function wrap(input: any) {
 export function startPicker(
 	cleanup: (...fns: Array<() => unknown>) => unknown,
 	pick: (gif: PickedGif, box: ChatBox) => boolean,
+	error: (e: unknown) => void,
 ) {
 	onPick = pick
+	onError = error
 	active = true
 	cleanup(
 		getModuleByPath(
@@ -76,14 +91,13 @@ export function startPicker(
 					after(mod, 'default', (refs: any) => {
 						try {
 							const ref = refs?.chatInput
-							if (ref?.current) wrap(ref.current)
-							// Filled in on mount, after the hook returns.
-							else
-								setTimeout(() => {
-									try {
-										wrap(ref?.current)
-									} catch {}
-								}, 0)
+							wrap(ref?.current)
+							// Filled in (or swapped) on mount, after the hook returns: look again then.
+							setTimeout(() => {
+								try {
+									wrap(ref?.current)
+								} catch {}
+							}, 0)
 						} catch {}
 						return refs
 					}),

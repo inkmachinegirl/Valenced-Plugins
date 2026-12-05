@@ -1,4 +1,7 @@
-import { AlertActionCreators } from '@valenced/discord/actions'
+import {
+	AlertActionCreators,
+	ToastActionCreators,
+} from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
 import { Stores } from '@valenced/discord/flux'
 import { useEffect, useRef, useState } from 'react'
@@ -222,9 +225,11 @@ function JobView({ job, close }: { job: Job; close: () => void }) {
 			const url = await upload(chatId, { path, name, size: done.bytes })
 			if (!alive.current) return
 			close()
+			pickerDiag.last = 'Sent at sticker size'
 			job.box.sendLink(url)
 		}
 		run().catch(e => {
+			pickerDiag.last = `Not sent: ${e?.message ?? String(e)}`
 			if (alive.current) setError(e?.message ?? String(e))
 		})
 		return () => {
@@ -313,10 +318,21 @@ function startJob(job: Job) {
 /** A GIF was picked: take it if it can be made sticker size. */
 function onPick(gif: PickedGif, box: ChatBox): boolean {
 	const s = settings()
-	if (!s.on) return false
+	if (!s.on) {
+		pickerDiag.last = 'Sent as usual: the switch is off'
+		return false
+	}
 	const url = sourceOf(gif)
+	if (!url) {
+		pickerDiag.last = "Sent as usual: the GIF picker didn't give the GIF's file"
+		return false
+	}
 	const channelId = (Stores as any).SelectedChannelStore?.getChannelId?.()
-	if (!url || !channelId) return false
+	if (!channelId) {
+		pickerDiag.last = "Sent as usual: couldn't tell which chat is open"
+		return false
+	}
+	pickerDiag.last = 'Making it small…'
 	startJob({ url, channelId, box, size: s.size })
 	return true
 }
@@ -355,6 +371,7 @@ function SettingsPage() {
 				</TableRowGroup>
 				<TableRowGroup title="Status">
 					<TableRow label="GIF picker" subLabel={pickerDiag.status} />
+					<TableRow label="Last GIF picked" subLabel={pickerDiag.last} />
 					<TableRow
 						label={`Private ${STORAGE_NAME} chat`}
 						subLabel={
@@ -377,7 +394,14 @@ export default plugin<{ jsonStorage: Settings }>({
 	jsonStorage: { load: true, default: DEFAULTS },
 	start({ cleanup, jsonStorage }) {
 		storage = jsonStorage
-		startPicker(cleanup, onPick)
+		startPicker(cleanup, onPick, (e: any) => {
+			try {
+				;(ToastActionCreators as any).open('sticker-gifs', {
+					text: `Sticker GIFs: sent as usual (${e?.message ?? e})`,
+					variant: 'critical',
+				})
+			} catch {}
+		})
 		cleanup(() => {
 			storage = undefined
 		})
