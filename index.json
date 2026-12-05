@@ -2497,6 +2497,33 @@
         }
       }
     },
+    "dev.ketsuyumi.sekai-stickers": {
+      "name": "Sekai Stickers",
+      "description": "Make Project Sekai stickers from a new Sekai tab in the emoji, GIF and sticker picker: pick a character, write your text, move, resize, tilt and curve it, then add it to your message or save it. Drawn on your phone without native code.",
+      "author": "bleelblep",
+      "contributors": [
+        "Satou (https://github.com/inkmachinegirl \"GitHub\")"
+      ],
+      "icon": "StickerIcon",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.sekai-stickers@1.0.0.zip",
+          "sha256": "a006442fa331e8a8150649aa72986d485379a1267dcee0ac54c96ee045289af1",
+          "size": 17785,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
     "dev.ketsuyumi.shop-browser": {
       "name": "Shop Browser",
       "description": "The Discord Shop like on desktop: a Featured | Browse switch in the Shop with Browse sections, Sort by, and a filter panel (item type, Orbs eligible, collabs, owned, colour, theme). Nameplates show as long bars, effects and frames big.",
@@ -2983,6 +3010,33 @@
         }
       }
     },
+    "dev.ketsuyumi.sticker-gifs": {
+      "name": "Sticker GIFs",
+      "description": "GIFs you pick in the GIF picker are sent at sticker size for everyone, not only you: each one is remade on your phone as a small GIF (160 px, like a sticker), kept in a private chat with only you in it, and sent as a link.",
+      "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+      "contributors": [
+        "dxckie (finding Discord's WebView, GPL-3.0)"
+      ],
+      "icon": "GifIcon",
+      "channels": {
+        "latest": "1.1.0"
+      },
+      "versions": {
+        "1.1.0": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.sticker-gifs@1.1.0.zip",
+          "sha256": "c5f85d05d897f2d41e22fae263d69c47f786e383d6dc63d8faba8b6bb35f39af",
+          "size": 11746,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
     "dev.ketsuyumi.stream-tools": {
       "name": "Stream Tools",
       "description": "More control when watching streams in a call: auto-watch and auto-focus streams (full video without tapping, great with Only Show Videos), a bar on the stream to switch streams and change its volume, and a clean view that hides other tiles and the call controls. Switches in the call's menu.",
@@ -3309,7 +3363,7 @@
       ],
       "icon": "ImageIcon",
       "channels": {
-        "latest": "1.1.0"
+        "latest": "1.1.1"
       },
       "versions": {
         "1.0.0": {
@@ -3329,6 +3383,19 @@
           "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.tweet-to-gif@1.1.0.zip",
           "sha256": "9141624dff14ed34c3de0110230a59142b81c36cc054e1df41fcc636a26822f9",
           "size": 14827,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.1.1": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.tweet-to-gif@1.1.1.zip",
+          "sha256": "10caeafd4edcd8709127e9847574d5c4370c624f870ef1a1fe952a6f39219a6e",
+          "size": 14843,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
