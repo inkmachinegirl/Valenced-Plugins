@@ -3019,7 +3019,7 @@
       ],
       "icon": "GifIcon",
       "channels": {
-        "latest": "1.2.0"
+        "latest": "1.3.0"
       },
       "versions": {
         "1.1.0": {
@@ -3052,6 +3052,19 @@
           "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.sticker-gifs@1.2.0.zip",
           "sha256": "ef2d81063da7b5f42ecaa2d6ca9e2755d3dd8449be6c63ab5cfc14e211158ea9",
           "size": 12323,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.3.0": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.sticker-gifs@1.3.0.zip",
+          "sha256": "9904b0bf3f4651c43382227d8047e6faac9b7990561cf6d11075983ca773452d",
+          "size": 12741,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
