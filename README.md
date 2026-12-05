@@ -159,6 +159,17 @@ MP4 for most results, a GIF or WebP for some favorites) is downloaded and redraw
 at 20 fps, GIFs and WebPs with `ImageDecoder` keeping each frame's timing, up to 15 seconds. The GIF encoder is Tweet to
 GIF's; see-through GIFs stay see-through. The file is attached like a gallery pick and sent with the chat box's own
 send, so a reply stays a reply (or it waits in the message box, if "Send right away" is off).
+
+### Sekai Stickers (`dev.ketsuyumi.sekai-stickers`)
+
+bleelblep's Sekai Stickers (CC0), ported to Valenced by Satou. A **Sekai** tab in the emoji, GIF and sticker picker
+makes Project Sekai stickers: pick a character, write your text, then move, resize, tilt and curve it, and add the
+sticker to your message or save it. Upstream draws stickers with Kotlin; Valenced can't load native code, so this
+version draws them on a canvas in a hidden WebView.
+
+The sticker list is TheOriginalAyaka's [sekai-stickers](https://github.com/TheOriginalAyaka/sekai-stickers) (MIT). The
+character pictures (SEGA / Colorful Palette) and fonts aren't bundled: they're downloaded from that repository when
+used. See the plugin's `NOTICE.md`.
 ### Bulk Mute (`dev.ketsuyumi.bulk-mute`)
 
 Mute lots of channels at once, like selecting messages on WhatsApp. Tap the bell next to a server's search bar (or
