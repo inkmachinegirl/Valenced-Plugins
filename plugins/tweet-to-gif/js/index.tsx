@@ -62,7 +62,10 @@ function JobView({ job, close }: { job: Job; close: () => void }) {
 	const [error, setError] = useState<string | null>(null)
 	const web = useRef<any>(null)
 	const ready = useRef<(() => void) | undefined>(undefined)
-	const readyP = useRef(new Promise<void>(ok => (ready.current = ok)))
+	// Made once: useRef(new Promise(...)) would make a new one on every render, and a render before
+	// the page is ready would leave the first one waiting forever.
+	const readyP = useRef<Promise<void> | undefined>(undefined)
+	if (!readyP.current) readyP.current = new Promise<void>(ok => (ready.current = ok))
 	const id = useRef(`j${++jobCount}`).current
 	const result = useRef<{ done?: any; parts: string[] }>({ parts: [] })
 	const finished = useRef<((v: any) => void) | undefined>(undefined)

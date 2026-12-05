@@ -9,7 +9,7 @@
 		"dxckie (finding Discord's WebView, GPL-3.0)"
 	],
 	"icon": "ImageIcon",
-	"version": "1.1.0",
+	"version": "1.1.1",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"

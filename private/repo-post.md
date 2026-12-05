@@ -47,11 +47,12 @@ Add this in Settings > Plugins > Advanced > Repository URL:
 • **Remove Activity** `1.0.0`: remove games, songs and shows from your profile's Recent activity, like Clear Game History on PC
 • **Shop Browser** `1.13.1`: the Shop like on desktop, with Browse, sorting and filters
 • **Smaller Media** `1.2.2`: make images, GIFs and videos in chat 30-50% smaller, still full size when tapped
+• **Sticker GIFs** `1.0.0`: GIFs you pick are sent at sticker size (160 px) for everyone, remade on your phone as a small GIF file
 • **Sort Friends** `1.0.0`: your friends list by the date you became friends, newest or oldest first
 • **Spectators** `1.0.2`: see who's watching a stream, with join/leave notices and a notification with the count while you stream
 • **Stream Tools** `1.0.2`: auto-watch streams, a volume and switch bar, and a clean view
 • **Tap to React** `1.0.0`: tap a message once to react with an emoji (❤️ by default), tap again to take it off; double tap still works
-• **Tweet to GIF** `1.1.0`: `/gif` + a tweet link makes a GIF (up to 30 fps) of its video right on your phone and adds it to your message, sized to fit your upload limit; optional start/end and quality
+• **Tweet to GIF** `1.1.1`: `/gif` + a tweet link makes a GIF (up to 30 fps) of its video right on your phone and adds it to your message, sized to fit your upload limit; optional start/end and quality
 • **Unfollow Category** `1.0.0`: untick every channel in a category at once in Channels & Roles
 • **Watch Together Ad Block** `1.0.0`: no YouTube ads in Discord's Watch Together
 

@@ -146,6 +146,19 @@ Uploads are drawn in Discord's image grid, which fills the message's width whate
 the grid is the only way uploads are drawn (switching it off makes them disappear). So for a message with uploads the
 plugin leaves the grid on and scales the width it fills, the row's `constrainedWidth`.
 
+
+### Sticker GIFs (`dev.ketsuyumi.sticker-gifs`)
+
+GIFs you pick in the GIF picker are sent at sticker size, for everyone: not just on your phone, like display-only
+plugins. A picked GIF is normally sent as a Tenor/Giphy link, which every app shows big; here it's remade on your
+phone as a real GIF file that fits a 160 px square (the size of Discord's stickers; 128, 200 and 240 px are options)
+and sent as an attachment, which Discord shows at its own size.
+
+The pick is caught on the chat box's `handleSelectGIF`, so the link isn't sent. The picker's own copy of the GIF (an
+MP4 for most results, a GIF or WebP for some favorites) is downloaded and redrawn in a WebView: videos frame by frame
+at 20 fps, GIFs and WebPs with `ImageDecoder` keeping each frame's timing, up to 15 seconds. The GIF encoder is Tweet to
+GIF's; see-through GIFs stay see-through. The file is attached like a gallery pick and sent with the chat box's own
+send, so a reply stays a reply (or it waits in the message box, if "Send right away" is off).
 ### Bulk Mute (`dev.ketsuyumi.bulk-mute`)
 
 Mute lots of channels at once, like selecting messages on WhatsApp. Tap the bell next to a server's search bar (or
