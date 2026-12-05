@@ -11,6 +11,7 @@ import { pickerDiag, startPicker } from './picker'
 import { STORAGE_NAME, storageChat, upload } from './storage'
 import { findWebView } from './webview'
 import type { ChatBox, PickedGif } from './picker'
+import { sendDiag, startSendHook } from './send'
 
 /**
  * Sticker GIFs: GIFs you pick in the GIF picker are sent at sticker size, for everyone.
@@ -152,7 +153,8 @@ function sourceOf(gif: PickedGif): string | undefined {
 interface Job {
 	url: string
 	channelId: string
-	box: ChatBox
+	/** Sends the small GIF's link where the GIF was picked. */
+	send: (url: string) => void
 	size: number
 }
 
@@ -226,7 +228,7 @@ function JobView({ job, close }: { job: Job; close: () => void }) {
 			if (!alive.current) return
 			close()
 			pickerDiag.last = 'Sent at sticker size'
-			job.box.sendLink(url)
+			job.send(url)
 		}
 		run().catch(e => {
 			pickerDiag.last = `Not sent: ${e?.message ?? String(e)}`
@@ -315,8 +317,18 @@ function startJob(job: Job) {
 	)
 }
 
-/** A GIF was picked: take it if it can be made sticker size. */
+/** A GIF was picked in the chat box: take it if it can be made sticker size. */
 function onPick(gif: PickedGif, box: ChatBox): boolean {
+	const channelId = (Stores as any).SelectedChannelStore?.getChannelId?.()
+	return takeGif(gif, channelId, url => box.sendLink(url))
+}
+
+/** A picked GIF is being sent to [channelId]: take it if it can be made sticker size. */
+function takeGif(
+	gif: PickedGif,
+	channelId: string | undefined,
+	send: (url: string) => void,
+): boolean {
 	const s = settings()
 	if (!s.on) {
 		pickerDiag.last = 'Sent as usual: the switch is off'
@@ -327,13 +339,12 @@ function onPick(gif: PickedGif, box: ChatBox): boolean {
 		pickerDiag.last = "Sent as usual: the GIF picker didn't give the GIF's file"
 		return false
 	}
-	const channelId = (Stores as any).SelectedChannelStore?.getChannelId?.()
 	if (!channelId) {
 		pickerDiag.last = "Sent as usual: couldn't tell which chat is open"
 		return false
 	}
 	pickerDiag.last = 'Making it small…'
-	startJob({ url, channelId, box, size: s.size })
+	startJob({ url, channelId, send, size: s.size })
 	return true
 }
 
@@ -371,6 +382,7 @@ function SettingsPage() {
 				</TableRowGroup>
 				<TableRowGroup title="Status">
 					<TableRow label="GIF picker" subLabel={pickerDiag.status} />
+					<TableRow label="Sending" subLabel={sendDiag.status} />
 					<TableRow label="Last GIF picked" subLabel={pickerDiag.last} />
 					<TableRow
 						label={`Private ${STORAGE_NAME} chat`}
@@ -394,14 +406,18 @@ export default plugin<{ jsonStorage: Settings }>({
 	jsonStorage: { load: true, default: DEFAULTS },
 	start({ cleanup, jsonStorage }) {
 		storage = jsonStorage
-		startPicker(cleanup, onPick, (e: any) => {
+		const failed = (e: any) => {
+			pickerDiag.last = `Sent as usual: error (${e?.message ?? e})`
 			try {
 				;(ToastActionCreators as any).open('sticker-gifs', {
 					text: `Sticker GIFs: sent as usual (${e?.message ?? e})`,
 					variant: 'critical',
 				})
 			} catch {}
-		})
+		}
+		startPicker(cleanup, onPick, failed)
+		// In case the chat box wasn't caught: picked GIFs are caught again where they're sent.
+		startSendHook(cleanup, takeGif, failed)
 		cleanup(() => {
 			storage = undefined
 		})
