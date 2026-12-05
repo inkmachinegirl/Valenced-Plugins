@@ -4,11 +4,13 @@ import {
 } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
 import { Stores } from '@valenced/discord/flux'
+import { after } from '@valenced/patcher'
 import { useEffect, useRef, useState } from 'react'
 import { ScrollView, TurboModuleRegistry, View } from 'react-native'
 import { PAGE_HTML } from './page'
 import { pickerDiag, startPicker } from './picker'
 import { STORAGE_NAME, storageChat, upload } from './storage'
+import { getModuleByPath } from './modules'
 import { findWebView } from './webview'
 import type { ChatBox, PickedGif } from './picker'
 import { sendDiag, startSendHook } from './send'
@@ -160,7 +162,25 @@ interface Job {
 
 let jobCount = 0
 
-function JobView({ job, close }: { job: Job; close: () => void }) {
+function toast(text: string, critical = false) {
+	try {
+		;(ToastActionCreators as any).open('sticker-gifs', {
+			text,
+			variant: critical ? 'critical' : 'info',
+		})
+	} catch {}
+}
+
+function JobView({
+	job,
+	close,
+	hidden = false,
+}: {
+	job: Job
+	close: () => void
+	/** Runs out of sight, with nothing on screen; an error shows a toast. */
+	hidden?: boolean
+}) {
 	const { Text, Stack } = Design as any
 	const WebView = findWebView()
 	const [status, setStatus] = useState('Downloading the GIF…')
@@ -231,8 +251,13 @@ function JobView({ job, close }: { job: Job; close: () => void }) {
 			job.send(url)
 		}
 		run().catch(e => {
-			pickerDiag.last = `Not sent: ${e?.message ?? String(e)}`
-			if (alive.current) setError(e?.message ?? String(e))
+			const message = e?.message ?? String(e)
+			pickerDiag.last = `Not sent: ${message}`
+			if (!alive.current) return
+			if (hidden) {
+				toast(`Sticker GIFs: the GIF wasn't sent (${message})`, true)
+				close()
+			} else setError(message)
 		})
 		return () => {
 			alive.current = false
@@ -266,6 +291,35 @@ function JobView({ job, close }: { job: Job; close: () => void }) {
 		}
 	}
 
+	const page = WebView ? (
+		<WebView
+			ref={web}
+			source={{ html: PAGE_HTML, baseUrl: 'https://sticker-gifs.local/' }}
+			originWhitelist={['*']}
+			javaScriptEnabled
+			mediaPlaybackRequiresUserAction={false}
+			allowsInlineMediaPlayback
+			style={{ flex: 1, backgroundColor: 'transparent' }}
+			onMessage={onMessage}
+		/>
+	) : null
+
+	if (hidden)
+		return (
+			<View
+				pointerEvents="none"
+				style={{
+					position: 'absolute',
+					top: 0,
+					left: 0,
+					width: job.size,
+					height: job.size,
+				}}
+			>
+				{page}
+			</View>
+		)
+
 	return (
 		<Stack spacing={12}>
 			<View
@@ -278,18 +332,7 @@ function JobView({ job, close }: { job: Job; close: () => void }) {
 					overflow: 'hidden',
 				}}
 			>
-				{WebView ? (
-					<WebView
-						ref={web}
-						source={{ html: PAGE_HTML, baseUrl: 'https://sticker-gifs.local/' }}
-						originWhitelist={['*']}
-						javaScriptEnabled
-						mediaPlaybackRequiresUserAction={false}
-						allowsInlineMediaPlayback
-						style={{ flex: 1, backgroundColor: 'transparent' }}
-						onMessage={onMessage}
-					/>
-				) : null}
+				{page}
 			</View>
 			<Text
 				variant="text-md/medium"
@@ -301,7 +344,108 @@ function JobView({ job, close }: { job: Job; close: () => void }) {
 	)
 }
 
+/**
+ * Jobs run out of sight: their pages sit in a host added to Discord's toast container
+ * (modules/toast/native/AppToastContainer.tsx), which is always on screen, the way Floating
+ * Browser adds its window. The host is nearly transparent (1%, not 0: Android skips drawing a
+ * fully transparent view, which could pause the page) and doesn't take touches.
+ */
+interface HostJob {
+	key: number
+	job: Job
+}
+let hostJobs: HostJob[] = []
+let hostMounted = false
+const hostListeners = new Set<() => void>()
+const emitHost = () => {
+	for (const on of hostListeners)
+		try {
+			on()
+		} catch {}
+}
+
+function Host() {
+	const [, tick] = useState(0)
+	useEffect(() => {
+		hostMounted = true
+		const on = () => tick(n => n + 1)
+		hostListeners.add(on)
+		on()
+		return () => {
+			hostListeners.delete(on)
+			hostMounted = false
+		}
+	}, [])
+	if (!hostJobs.length) return null
+	return (
+		<View
+			pointerEvents="none"
+			style={{
+				position: 'absolute',
+				top: 0,
+				left: 0,
+				width: 240,
+				height: 240,
+				opacity: 0.01,
+			}}
+		>
+			{hostJobs.map(({ key, job }) => (
+				<JobView
+					key={key}
+					job={job}
+					hidden
+					close={() => {
+						hostJobs = hostJobs.filter(j => j.key !== key)
+						emitHost()
+					}}
+				/>
+			))}
+		</View>
+	)
+}
+
+function startHost(cleanup: (...fns: Array<() => unknown>) => unknown) {
+	cleanup(
+		getModuleByPath(
+			'modules/toast/native/AppToastContainer.tsx',
+			null,
+			(mod: any) => {
+				if (typeof mod?.default !== 'function') return
+				cleanup(
+					after(mod, 'default', (rendered: any) => (
+						<>
+							{rendered}
+							<Host />
+						</>
+					)),
+				)
+			},
+			'[Sticker GIFs]',
+		),
+		() => {
+			hostJobs = []
+			emitHost()
+		},
+	)
+}
+
+let hostKeys = 0
+
 function startJob(job: Job) {
+	hostJobs = [...hostJobs, { key: ++hostKeys, job }]
+	if (hostMounted) return emitHost()
+	// The toast container draws the host the next time it renders: a toast makes it render.
+	toast('Making a sticker GIF…')
+	setTimeout(() => {
+		if (hostMounted) return emitHost()
+		// Still not there: show the job in a window instead.
+		const queued = hostJobs
+		hostJobs = []
+		for (const { job } of queued) openJobWindow(job)
+	}, 1500)
+}
+
+function openJobWindow(job: Job) {
 	const { AlertModal, AlertActionButton } = Design as any
 	const key = `sticker-gifs-${Date.now()}`
 	const close = () => (AlertActionCreators as any).dismissAlert(key)
@@ -408,13 +552,9 @@ export default plugin<{ jsonStorage: Settings }>({
 		storage = jsonStorage
 		const failed = (e: any) => {
 			pickerDiag.last = `Sent as usual: error (${e?.message ?? e})`
-			try {
-				;(ToastActionCreators as any).open('sticker-gifs', {
-					text: `Sticker GIFs: sent as usual (${e?.message ?? e})`,
-					variant: 'critical',
-				})
-			} catch {}
+			toast(`Sticker GIFs: sent as usual (${e?.message ?? e})`, true)
 		}
+		startHost(cleanup)
 		startPicker(cleanup, onPick, failed)
 		// In case the chat box wasn't caught: picked GIFs are caught again where they're sent.
 		startSendHook(cleanup, takeGif, failed)

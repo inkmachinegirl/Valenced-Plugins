@@ -6,7 +6,7 @@
 	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
 	"contributors": ["dxckie (finding Discord's WebView, GPL-3.0)"],
 	"icon": "GifIcon",
-	"version": "1.2.0",
+	"version": "1.3.0",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
