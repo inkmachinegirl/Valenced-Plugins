@@ -42,7 +42,9 @@ request), so for anyone else use their ID. If it isn't certain who you mean, mat
 **Did you mean**; tap one to pick them.
 
 **People** (a page of its own: tap **Lost friends and people you remember**) has two tabs, a filter, and blocks
-whoever you tap:
+whoever you tap. The filter is loose: it matches names, usernames and where people were met (a server's name, DMs,
+Friends), ignores capitals, accents and symbols, takes partial words in any order, and as a last resort letters in
+order (`cl srv` finds *Cool Server*); best matches come first.
 
 - **Lost friends**: friends who aren't anymore. Discord forgets someone once they're no longer your friend and you
   share nothing else, so the plugin keeps its own copy of each account's friends list: anyone who drops off it

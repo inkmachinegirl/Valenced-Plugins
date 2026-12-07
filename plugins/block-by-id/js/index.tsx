@@ -25,6 +25,7 @@ import {
 	View,
 } from 'react-native'
 import { checkFriends, onRelationshipRemove } from './friends'
+import { matchScore, normalize } from './fuzzy'
 import {
 	blockedOnAccount,
 	blockUser,
@@ -369,10 +370,17 @@ interface Person {
 	name: string
 	username: string
 	avatarUrl: string
-	/** Where they're from, and when. */
-	detail: string
+	/** "Lost friend", "Not your friend now", "Blocked", or empty. */
+	status: string
+	/** Where they were met: "Friends", "DMs", group DM and server names. */
+	where: string[]
+	/** When they were lost or last seen (Unix ms), 0 if unknown. */
+	at: number
 	/** Was your friend and isn't now. */
 	lost: boolean
+	/** For the filter: name and username, and [where], normalized. */
+	nameKeys: string[]
+	whereKeys: string[]
 }
 
 /** Everything I Remember You saved, read once each time the page opens. */
@@ -403,15 +411,25 @@ function peopleOf(
 ): Person[] {
 	const me = currentUserId()
 	const own = new Set(ownAccountIds())
+	const saved = new Map((remembered ?? []).map(r => [r.id, r]))
 	const out = new Map<string, Person>()
+	const add = (p: Omit<Person, 'nameKeys' | 'whereKeys'>) =>
+		out.set(p.id, {
+			...p,
+			nameKeys: [normalize(p.name), normalize(p.username)],
+			whereKeys: p.where.map(normalize),
+		})
 	for (const l of lost) {
 		if (isBlocked(l.id)) continue
-		out.set(l.id, {
+		add({
 			id: l.id,
 			name: l.name,
 			username: l.username,
 			avatarUrl: toUserInfo(l).avatarUrl,
-			detail: `Lost friend · ${dayOf(l.at)}`,
+			status: 'Lost friend',
+			// Where I Remember You met them, if it did.
+			where: saved.get(l.id)?.where ?? [],
+			at: l.at,
 			lost: true,
 		})
 	}
@@ -420,7 +438,7 @@ function peopleOf(
 		const known = knownUserInfo(r.id)
 		const lostNow = r.wasFriend && !isFriend(r.id)
 		const blocked = isBlocked(r.id)
-		out.set(r.id, {
+		add({
 			id: r.id,
 			name: known?.name ?? r.tag,
 			username: known?.username ?? r.username,
@@ -428,18 +446,50 @@ function peopleOf(
 				known?.avatarUrl ??
 				r.iconURL ??
 				toUserInfo({ id: r.id, username: r.username }).avatarUrl,
-			detail: [
-				blocked ? 'Blocked' : lostNow ? 'Not your friend now' : '',
-				r.where.slice(0, 2).join(', ') +
-					(r.where.length > 2 ? ` +${r.where.length - 2}` : ''),
-				dayOf(r.seenAt),
-			]
-				.filter(Boolean)
-				.join(' · '),
+			status: blocked ? 'Blocked' : lostNow ? 'Not your friend now' : '',
+			where: r.where,
+			at: r.seenAt,
 			lost: lostNow && !blocked,
 		})
 	}
 	return [...out.values()]
+}
+
+/** [people] matching [query] loosely by name, username or where they were met, best first. */
+function filterPeople(people: Person[], query: string): Person[] {
+	const q = normalize(query)
+	if (!q) return people
+	const scored: Array<[number, number, Person]> = []
+	people.forEach((p, i) => {
+		const byName = matchScore(q, p.nameKeys)
+		const byWhere = matchScore(q, p.whereKeys)
+		// A name match ranks a little above the same match on a server.
+		const score =
+			byName >= 0 && (byWhere < 0 || byName <= byWhere)
+				? byName
+				: byWhere >= 0
+					? byWhere + 0.5
+					: -1
+		if (score >= 0) scored.push([score, i, p])
+	})
+	scored.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+	return scored.map(([, , p]) => p)
+}
+
+/** The row's second line; with a filter, the places it matched come first. */
+function detailOf(p: Person, query: string): string {
+	const q = normalize(query)
+	const where = q
+		? [...p.where].sort(
+				(a, b) =>
+					Number(matchScore(q, [normalize(b)]) >= 0) -
+					Number(matchScore(q, [normalize(a)]) >= 0),
+			)
+		: p.where
+	const places =
+		where.slice(0, 2).join(', ') +
+		(where.length > 2 ? ` +${where.length - 2}` : '')
+	return [p.status, places, p.at ? dayOf(p.at) : ''].filter(Boolean).join(' · ')
 }
 
 // ---- The People page ---------------------------------------------------------
@@ -491,17 +541,10 @@ function PeoplePage() {
 	const [tab, setTab] = useState<'lost' | 'all'>('lost')
 	const [filter, setFilter] = useState('')
 	const lostOnes = useMemo(() => people.filter(p => p.lost), [people])
-	const shown = useMemo(() => {
-		const list = tab === 'lost' ? lostOnes : people
-		const q = filter.trim().replace(/^@/, '').toLowerCase()
-		return q
-			? list.filter(
-					p =>
-						p.name.toLowerCase().includes(q) ||
-						p.username.toLowerCase().includes(q),
-				)
-			: list
-	}, [tab, filter, people, lostOnes])
+	const shown = useMemo(
+		() => filterPeople(tab === 'lost' ? lostOnes : people, filter),
+		[tab, filter, people, lostOnes],
+	)
 
 	if (!api)
 		return (
@@ -543,7 +586,7 @@ function PeoplePage() {
 					/>
 				</Stack>
 				<TextInput
-					placeholder="Filter by name"
+					placeholder="Filter by name or server"
 					value={filter}
 					onChange={setFilter}
 					isClearable
@@ -560,7 +603,7 @@ function PeoplePage() {
 				renderItem={({ item }: { item: Person }) => (
 					<TableRow
 						label={item.name}
-						subLabel={`@${item.username} · ${item.detail}`}
+						subLabel={`@${item.username} · ${detailOf(item, filter)}`}
 						icon={<Avatar url={item.avatarUrl} size={32} userId={item.id} />}
 						onPress={() => pick(item)}
 						arrow
