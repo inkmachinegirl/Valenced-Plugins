@@ -281,11 +281,11 @@
     },
     "dev.ketsuyumi.block-by-id": {
       "name": "Block by ID",
-      "description": "Block any Discord user by pasting their user ID, even if you share no server or DM with them, or by typing their username.",
+      "description": "Block any Discord user by pasting their user ID, even if you share no server or DM with them, or find them by name, including friends who unfriended you.",
       "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
       "icon": "DenyIcon",
       "channels": {
-        "latest": "1.4.0"
+        "latest": "1.5.0"
       },
       "versions": {
         "1.1.0": {
@@ -409,6 +409,19 @@
           "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.block-by-id@1.4.0.zip",
           "sha256": "c5b0021098a7b050e2ec59d0022bb0f5109723c6ab3bc61347b815580b0b284b",
           "size": 6474,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.5.0": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.block-by-id@1.5.0.zip",
+          "sha256": "8b474ab58cc19ad29ca8294975587ff189b38a497e032b2a506946471fc691ba",
+          "size": 7570,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
