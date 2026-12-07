@@ -5,10 +5,16 @@ import {
 import { Design } from '@valenced/discord/design'
 import { onFluxEventDispatched } from '@valenced/discord/flux'
 import {
+	onSettingsModulesLoaded,
+	refreshSettings,
+	registerSettingsItem,
+} from '@valenced/discord/modules/settings'
+import {
 	getModuleWithImportedPath,
 	lookupModuleWithImportedPath,
 } from '@valenced/discord/utils/modules/finders'
-import { useEffect, useState } from 'react'
+import { ReactNavigationNative } from '@valenced/externals/react-navigation'
+import { useEffect, useMemo, useState } from 'react'
 import {
 	ActivityIndicator,
 	DeviceEventEmitter,
@@ -16,6 +22,7 @@ import {
 	Image,
 	Pressable,
 	ScrollView,
+	View,
 } from 'react-native'
 import { checkFriends, onRelationshipRemove } from './friends'
 import {
@@ -435,76 +442,143 @@ function peopleOf(
 	return [...out.values()]
 }
 
-/** People to block, in their own scrolling list: tap one to pick them. */
-function PeopleList({
-	people,
-	remembered,
-	onPick,
-}: {
-	people: Person[]
-	remembered: RememberedPerson[] | null | undefined
-	onPick(person: Person): void
-}) {
-	const { TableRowGroup, TableRow, Stack, Button, Text } = Design
+// ---- The People page ---------------------------------------------------------
+
+/**
+ * People is a page of its own (registered like Pronouns+'s pages: registerSettingsItem with a
+ * route, opened with navigation.navigate), not a list inside the settings page: a scrolling
+ * list inside a scrolling page made Android scroll the page up and down by itself.
+ */
+const PEOPLE_ROUTE = 'ketsuyumi.block-by-id.people'
+
+/** The running plugin's API, for the People page (Discord renders it, not the plugin). */
+let currentApi: Api | undefined
+
+function registerPeoplePage(): () => void {
+	let unregister: () => void = () => {}
+	const unsubscribe = onSettingsModulesLoaded(() => {
+		unregister = registerSettingsItem(PEOPLE_ROUTE, {
+			parent: null,
+			type: 'route',
+			useTitle: () => 'People',
+			screen: { route: PEOPLE_ROUTE, getComponent: () => PeoplePage },
+		} as any)
+		refreshSettings()
+	})
+	return () => {
+		unsubscribe()
+		unregister()
+		refreshSettings()
+	}
+}
+
+/** Everyone in the People list, kept while nothing they're made from changes. */
+function usePeople(settings: Settings | undefined) {
+	const remembered = useRemembered()
+	const lostFriends = settings?.lostFriends
+	const people = useMemo(
+		() => peopleOf(lostPeople(settings), remembered),
+		[lostFriends, remembered],
+	)
+	return { people, remembered }
+}
+
+function PeoplePage() {
+	const { Stack, Button, Text, TextInput, TableRow } = Design
+	const api = currentApi
+	const settings = api?.jsonStorage.use()
+	const { people, remembered } = usePeople(settings)
 	const [tab, setTab] = useState<'lost' | 'all'>('lost')
-	const lostOnes = people.filter(p => p.lost)
-	const shown = tab === 'lost' ? lostOnes : people
+	const [filter, setFilter] = useState('')
+	const lostOnes = useMemo(() => people.filter(p => p.lost), [people])
+	const shown = useMemo(() => {
+		const list = tab === 'lost' ? lostOnes : people
+		const q = filter.trim().replace(/^@/, '').toLowerCase()
+		return q
+			? list.filter(
+					p =>
+						p.name.toLowerCase().includes(q) ||
+						p.username.toLowerCase().includes(q),
+				)
+			: list
+	}, [tab, filter, people, lostOnes])
+
+	if (!api)
+		return (
+			<Text variant="text-md/medium" style={{ padding: 16 }}>
+				Turn Block by ID on to see people here.
+			</Text>
+		)
+
+	const pick = (p: Person) => {
+		if (isBlocked(p.id)) return toast(`${p.name} is already blocked`, 'default')
+		confirmBlock(api, p.id, {
+			id: p.id,
+			name: p.name,
+			username: p.username,
+			avatarUrl: p.avatarUrl,
+		})
+	}
+
 	return (
-		<TableRowGroup
-			title="People"
-			description={
-				remembered === null
-					? "Lost friends are friends who stopped being friends since 1.5.0. Install I Remember You (MarkLong0467) to also see everyone you've talked to and friends from before."
-					: "Lost friends: friends who aren't anymore. Everyone: people I Remember You saved (friends, DMs, people you replied to, server owners and members of servers you own). Tap one to pick them."
-			}
-		>
-			<Stack direction="horizontal" spacing={8} style={{ padding: 12 }}>
-				<Button
-					text={`Lost friends (${lostOnes.length})`}
-					size="sm"
-					variant={tab === 'lost' ? 'primary' : 'secondary'}
-					onPress={() => setTab('lost')}
-				/>
-				<Button
-					text={`Everyone (${people.length})`}
-					size="sm"
-					variant={tab === 'all' ? 'primary' : 'secondary'}
-					onPress={() => setTab('all')}
+		<View style={{ flex: 1 }}>
+			<Stack spacing={12} style={{ padding: 16, paddingBottom: 8 }}>
+				<Text variant="text-sm/medium" color="text-muted">
+					{remembered === null
+						? "Lost friends: friends who stopped being friends since Block by ID 1.5.0. Install I Remember You (MarkLong0467) to also see everyone you've talked to and friends from before. Tap someone to block them."
+						: "Lost friends: friends who aren't anymore. Everyone: people I Remember You saved (friends, DMs, people you replied to, server owners and members of servers you own). Tap someone to block them."}
+				</Text>
+				<Stack direction="horizontal" spacing={8}>
+					<Button
+						text={`Lost friends (${lostOnes.length})`}
+						size="sm"
+						variant={tab === 'lost' ? 'primary' : 'secondary'}
+						onPress={() => setTab('lost')}
+					/>
+					<Button
+						text={`Everyone (${people.length})`}
+						size="sm"
+						variant={tab === 'all' ? 'primary' : 'secondary'}
+						onPress={() => setTab('all')}
+					/>
+				</Stack>
+				<TextInput
+					placeholder="Filter by name"
+					value={filter}
+					onChange={setFilter}
+					isClearable
 				/>
 			</Stack>
-			{shown.length ? (
-				<FlatList
-					data={shown}
-					keyExtractor={(p: Person) => p.id}
-					style={{ height: Math.min(420, shown.length * 64 + 8) }}
-					nestedScrollEnabled
-					keyboardShouldPersistTaps="handled"
-					initialNumToRender={12}
-					windowSize={7}
-					renderItem={({ item }: { item: Person }) => (
-						<TableRow
-							label={item.name}
-							subLabel={`@${item.username} · ${item.detail}`}
-							icon={<Avatar url={item.avatarUrl} size={32} />}
-							onPress={() => onPick(item)}
-							arrow
-						/>
-					)}
-				/>
-			) : (
-				<Text
-					variant="text-sm/medium"
-					color="text-muted"
-					style={{ padding: 12 }}
-				>
-					{remembered === undefined
-						? 'Loading…'
-						: tab === 'lost'
-							? 'No lost friends yet.'
-							: 'No one saved yet.'}
-				</Text>
-			)}
-		</TableRowGroup>
+			<FlatList
+				data={shown}
+				keyExtractor={(p: Person) => p.id}
+				style={{ flex: 1 }}
+				contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}
+				keyboardShouldPersistTaps="handled"
+				initialNumToRender={15}
+				windowSize={9}
+				renderItem={({ item }: { item: Person }) => (
+					<TableRow
+						label={item.name}
+						subLabel={`@${item.username} · ${item.detail}`}
+						icon={<Avatar url={item.avatarUrl} size={32} userId={item.id} />}
+						onPress={() => pick(item)}
+						arrow
+					/>
+				)}
+				ListEmptyComponent={
+					<Text variant="text-sm/medium" color="text-muted">
+						{remembered === undefined
+							? 'Loading…'
+							: filter.trim()
+								? 'No one matches.'
+								: tab === 'lost'
+									? 'No lost friends yet.'
+									: 'No one saved yet.'}
+					</Text>
+				}
+			/>
+		</View>
 	)
 }
 
@@ -802,9 +876,10 @@ function SettingsPage({ api }: { api: Api }) {
 	// Someone tapped in the "Did you mean" list.
 	const [picked, setPicked] = useState<string | null>(null)
 
-	const lost = lostPeople(settings)
-	const remembered = useRemembered()
-	const people = peopleOf(lost, remembered)
+	const { people } = usePeople(settings)
+	const navigation = ReactNavigationNative.useNavigation() as {
+		navigate(route: string): void
+	}
 	const typedId = parseUserId(input)
 	const query = typedId ? null : parseNameQuery(input)
 	const search = useNameSearch(query, people)
@@ -871,16 +946,6 @@ function SettingsPage({ api }: { api: Api }) {
 					{suggestions.length ? (
 						<Suggestions users={suggestions} onPick={setPicked} />
 					) : null}
-					{!input.trim() ? (
-						<PeopleList
-							people={people}
-							remembered={remembered}
-							onPick={p => {
-								setInput(`@${p.username}`)
-								setPicked(p.id)
-							}}
-						/>
-					) : null}
 					<Button
 						text="Block"
 						variant="destructive"
@@ -893,6 +958,15 @@ function SettingsPage({ api }: { api: Api }) {
 						}}
 					/>
 				</Stack>
+
+				<TableRowGroup title="People">
+					<TableRow
+						label="Lost friends and people you remember"
+						subLabel={`${people.filter(p => p.lost).length} lost friend(s) · ${people.length} in all. Tap one there to block them.`}
+						onPress={() => navigation.navigate(PEOPLE_ROUTE)}
+						arrow
+					/>
+				</TableRowGroup>
 
 				<TableRowGroup title="Other accounts">
 					<TableSwitchRow
@@ -947,6 +1021,10 @@ export default plugin<{ jsonStorage: Settings }>({
 	},
 	start(api) {
 		stopped = false
+		currentApi = api
+		api.cleanup(registerPeoplePage(), () => {
+			currentApi = undefined
+		})
 		api.logger.log('Block by ID started')
 		api.cleanup(
 			// Discord's profile sheet, as soon as Discord loads it (see openProfile).
