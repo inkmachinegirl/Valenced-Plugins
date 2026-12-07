@@ -42,6 +42,8 @@ interface HttpModule {
 }
 
 interface RelationshipStore {
+	getBlockedIDs?(): string[]
+	getSince?(userId: string): string | undefined
 	isBlocked(userId: string): boolean
 	isIgnored?(userId: string): boolean
 	getRelationshipType(userId: string): number
@@ -131,6 +133,24 @@ export function ownAccountIds(): string[] {
 	return list
 		.map(u => u?.id)
 		.filter((id): id is string => typeof id === 'string')
+}
+
+/** Everyone the current account has blocked, with when (Unix ms) if Discord knows. */
+export function blockedOnAccount(): Array<{ id: string; since?: number }> {
+	const store = relationshipStore()
+	const ids = store?.getBlockedIDs?.()
+	if (!Array.isArray(ids)) return []
+	return ids.map(raw => {
+		const id = String(raw)
+		const since = Date.parse(store?.getSince?.(id) ?? '')
+		return { id, since: Number.isFinite(since) ? since : undefined }
+	})
+}
+
+/** Name and picture of someone Discord has loaded, without asking Discord. */
+export function knownUserInfo(userId: string): UserInfo | undefined {
+	const u = userStore()?.getUser?.(userId)
+	return u?.username ? toUserInfo(u) : undefined
 }
 
 /** Relationship type 1 is "friend". */

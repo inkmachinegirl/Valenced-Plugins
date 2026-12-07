@@ -18,6 +18,7 @@ import {
 } from 'react-native'
 import { checkFriends, onRelationshipRemove } from './friends'
 import {
+	blockedOnAccount,
 	blockUser,
 	currentUserId,
 	errorMessage,
@@ -27,6 +28,8 @@ import {
 	isBlocked,
 	isCurrentUser,
 	isIgnored,
+	knownUserInfo,
+	ownAccountIds,
 	parseNameQuery,
 	parseUserId,
 	subscribeRelationships,
@@ -61,6 +64,8 @@ interface Settings extends FriendsState {
 	syncAcrossAccounts?: boolean
 	/** Per account: list entries already checked there. */
 	synced?: SyncedMap
+	/** Taken off the list with ✕: not added back from Discord's blocks. */
+	removed?: string[]
 }
 
 type Api = PluginApi<{ jsonStorage: Settings }>
@@ -79,15 +84,17 @@ async function save(api: Api, patch: (current: Settings) => Partial<Settings>) {
 }
 
 async function addToHistory(api: Api, entry: BlockedEntry) {
-	await save(api, ({ history }) => ({
+	await save(api, ({ history, removed = [] }) => ({
 		history: [entry, ...history.filter(e => e.id !== entry.id)],
+		removed: removed.filter(id => id !== entry.id),
 	}))
 }
 
 async function removeFromHistory(api: Api, id: string) {
 	// Also forget it per account, so re-adding it applies everywhere again.
-	await save(api, ({ history, synced = {} }) => ({
+	await save(api, ({ history, synced = {}, removed = [] }) => ({
 		history: history.filter(e => e.id !== id),
+		removed: [...new Set([...removed, id])],
 		synced: Object.fromEntries(
 			Object.entries(synced).map(([account, ids]) => [
 				account,
@@ -95,6 +102,60 @@ async function removeFromHistory(api: Api, id: string) {
 			]),
 		),
 	}))
+}
+
+// ---- People blocked outside the plugin -------------------------------------
+
+/**
+ * Adds everyone the current account has blocked (from Discord's own menus, other apps, before
+ * the plugin) to the list, with when they were blocked if Discord knows. Not added back: anyone
+ * taken off the list with ✕, and your own accounts.
+ */
+async function importBlocked(api: Api): Promise<number> {
+	const account = currentUserId()
+	if (!account) return 0
+	const blocked = blockedOnAccount()
+	if (!blocked.length) return 0
+	const own = new Set([account, ...ownAccountIds()])
+	let added = 0
+	await save(api, ({ history, removed = [], synced = {} }) => {
+		const skip = new Set([...history.map(e => e.id), ...removed, ...own])
+		const fresh: BlockedEntry[] = blocked
+			.filter(b => !skip.has(b.id))
+			.map(b => {
+				const user = knownUserInfo(b.id)
+				return {
+					id: b.id,
+					label: user?.name ?? b.id,
+					avatarUrl: user?.avatarUrl,
+					blockedAt: b.since ?? Date.now(),
+				}
+			})
+		added = fresh.length
+		if (!fresh.length) return {}
+		return {
+			history: [...history, ...fresh].sort((a, b) => b.blockedAt - a.blockedAt),
+			// Already blocked here: nothing for this account to do.
+			synced: {
+				...synced,
+				[account]: [
+					...new Set([...(synced[account] ?? []), ...fresh.map(e => e.id)]),
+				],
+			},
+		}
+	})
+	return added
+}
+
+function scheduleImport(api: Api, delayMs: number) {
+	const timer = setTimeout(() => {
+		timers.delete(timer)
+		if (stopped) return
+		importBlocked(api)
+			.then(n => n && api.logger.log(`Added ${n} blocked user(s) from Discord`))
+			.catch(e => api.logger.error('Adding blocked users failed', e))
+	}, delayMs)
+	timers.add(timer)
 }
 
 // ---- Applying the list on other accounts -----------------------------------
@@ -731,7 +792,7 @@ function SettingsPage({ api }: { api: Api }) {
 				{history.length ? (
 					<TableRowGroup
 						title="Your block list"
-						description="Buttons show this account: Unblock if they're blocked here, Block if not. Unblocking keeps them on the list for your other accounts."
+						description="Everyone you block here, and everyone already blocked on your accounts (from Discord's own menus too). Buttons show this account: Unblock if they're blocked here, Block if not. Unblocking keeps them on the list for your other accounts."
 					>
 						{history.map(entry => (
 							<BlockedRow key={entry.id} api={api} entry={entry} />
@@ -739,8 +800,8 @@ function SettingsPage({ api }: { api: Api }) {
 					</TableRowGroup>
 				) : (
 					<Text variant="text-sm/medium" color="text-muted">
-						Users you block here will be listed here, so you can unblock them
-						later.
+						Users you block, here or in Discord, will be listed here, so you can
+						unblock them later.
 					</Text>
 				)}
 			</Stack>
@@ -766,6 +827,8 @@ export default plugin<{ jsonStorage: Settings }>({
 			},
 			// Fires when an account connects: app start, reconnects, account switches.
 			onFluxEventDispatched('CONNECTION_OPEN', payload => {
+				// Before the sync, so people already blocked here count as done.
+				scheduleImport(api, 3500)
 				schedule(api, 4000)
 				scheduleFriends(api, 5000)
 				return payload
@@ -777,9 +840,10 @@ export default plugin<{ jsonStorage: Settings }>({
 				} catch {}
 				return payload
 			}),
-			// A new friend: saved in the list.
+			// A new friend: saved in the list. Someone blocked in Discord's menus: added to it.
 			onFluxEventDispatched('RELATIONSHIP_ADD', payload => {
 				scheduleFriends(api, 2000)
+				if (payload?.relationship?.type === 2) scheduleImport(api, 1500)
 				return payload
 			}),
 			() => {
@@ -790,6 +854,7 @@ export default plugin<{ jsonStorage: Settings }>({
 		)
 		// Started while already logged in (e.g. just enabled).
 		if (currentUserId()) {
+			scheduleImport(api, 1000)
 			schedule(api, 4000)
 			scheduleFriends(api, 5000)
 		}

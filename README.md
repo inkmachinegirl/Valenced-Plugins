@@ -47,8 +47,9 @@ or found missing the next time the account connects) is listed under **Lost frie
 search finds them by name too. Removals you made yourself are listed the same way. It only knows about friends
 lost after it was installed (1.5.0).
 
-Before you block, the page shows that person's profile picture and name. Everyone you block here
-goes on **your block list**, which is shared by every account on the device. Each row's button shows the account you
+Before you block, the page shows that person's profile picture and name. Everyone you block here,
+and everyone already blocked on your accounts (from Discord's own menus too, added a few seconds after an account
+connects, with the date Discord blocked them), goes on **your block list**, which is shared by every account on the device. Each row's button shows the account you
 are on right now: **Unblock** if they're blocked on it; otherwise **✕** (take them off the list), **Ignore** (Discord's
 Ignore: hide their messages and mute notifications without blocking; becomes **Unignore**) and **Block**. So after switching accounts you can block the same people with one tap each. Unblocking only affects the current
 account and keeps them on the list.
