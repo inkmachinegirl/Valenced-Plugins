@@ -27,18 +27,25 @@ for you): search your servers' emoji in the DM options, or paste `<:name:id>`, `
 
 ### Block by ID (`dev.ketsuyumi.block-by-id`)
 
-Block any Discord user by their user ID, even when you share no server or DM with them, or by their username.
+Block any Discord user by their user ID, even when you share no server or DM with them, or find them by name.
 
 1. Open **Settings > Valenced > Plugins > Block by ID**.
-2. Type their **username** (`@` optional), or paste their **user ID** (a plain ID or a `<@123…>` mention both work).
-   For an ID, turn on **Developer Mode** (Settings > Advanced), then long-press a user and **Copy User ID**;
-   someone can also send you their ID.
+2. Type their **name** or **username** (`@` optional), or paste their **user ID** (a plain ID or a `<@123…>` mention
+   both work). For an ID, turn on **Developer Mode** (Settings > Advanced), then long-press a user and
+   **Copy User ID**; someone can also send you their ID.
 3. Tap **Block**, then confirm.
 
-By username, it finds people you share a server, DM or friends list with: it looks among the people Discord has
-loaded, then asks your servers the way Discord's own member search does. Discord has no other way to look up an
-account by username (the only one sends a friend request), so for anyone else use their ID. If no one has exactly
-that username, similar names are listed under **Did you mean**; tap one to pick them.
+By name, it finds people you share a server, DM or friends list with, matching usernames, display names and your
+nicknames for friends: it looks among the people Discord has loaded, then asks your servers the way Discord's own
+member search does. Discord has no other way to look up an account by username (the only one sends a friend
+request), so for anyone else use their ID. If it isn't certain who you mean, matches are listed under
+**Did you mean**; tap one to pick them.
+
+**Lost friends**: Discord forgets someone once they're no longer your friend and you share nothing else, so the
+plugin keeps its own copy of each account's friends list. Anyone who drops off it (unfriended while Discord is open,
+or found missing the next time the account connects) is listed under **Lost friends** when the box is empty, and the
+search finds them by name too. Removals you made yourself are listed the same way. It only knows about friends
+lost after it was installed (1.5.0).
 
 Before you block, the page shows that person's profile picture and name. Everyone you block here
 goes on **your block list**, which is shared by every account on the device. Each row's button shows the account you

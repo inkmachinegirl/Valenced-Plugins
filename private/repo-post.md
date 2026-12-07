@@ -11,7 +11,7 @@ Add this in Settings > Plugins > Advanced > Repository URL:
 • **Better DMs** `1.4.0`: colours, labels, emoji and pins for DMs, tabs (with a Groups tab), unread and mutual-server hints, a name banner, a send check for careful chats and private nicknames
 • **Better Ignored** `1.0.2`: the Ignored page with a search bar, newest ignored first (or oldest / A–Z), jump to top / bottom buttons, tap a picture for their profile
 • **Search Ignored** `1.2.0`: Discord's search finds people you ignored or blocked: in the "from:" suggestions and their messages in the results (your chats keep hiding them)
-• **Block by ID** `1.4.0`: block anyone by pasting their user ID, even with no shared server or DM, or by username; tap a picture to open their profile
+• **Block by ID** `1.5.0`: block anyone by pasting their user ID, even with no shared server or DM, or find them by name, including friends who unfriended you; tap a picture to open their profile
 • **Bulk Mute** `1.0.0`: select channels and mute or unmute them all at once
 • **Compact Status** `1.0.2`: a smaller status sheet, the statuses as one row of icons (fixed: picking a status now always changes it)
 • **Default Typing Indicator** `1.0.0`: everyone's typing indicator as Discord's plain dots, no wiggling custom emoji

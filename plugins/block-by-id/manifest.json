@@ -2,10 +2,10 @@
 	"format": 1,
 	"id": "dev.ketsuyumi.block-by-id",
 	"name": "Block by ID",
-	"description": "Block any Discord user by pasting their user ID, even if you share no server or DM with them, or by typing their username.",
+	"description": "Block any Discord user by pasting their user ID, even if you share no server or DM with them, or find them by name, including friends who unfriended you.",
 	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
 	"icon": "DenyIcon",
-	"version": "1.4.0",
+	"version": "1.5.0",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"

@@ -16,25 +16,33 @@ import {
 	Pressable,
 	ScrollView,
 } from 'react-native'
+import { checkFriends, onRelationshipRemove } from './friends'
 import {
 	blockUser,
 	currentUserId,
 	errorMessage,
 	fetchUserInfo,
-	findByUsername,
+	findByName,
 	ignoreUser,
 	isBlocked,
 	isCurrentUser,
 	isIgnored,
+	parseNameQuery,
 	parseUserId,
-	parseUsername,
 	subscribeRelationships,
+	toUserInfo,
 	unblockUser,
 	unignoreUser,
 } from './relationships'
 import { describeResult, syncAccount } from './sync'
 import type { PluginApi } from '@valenced/plugins/types'
-import type { UserInfo, UsernameMatches } from './relationships'
+import type { FriendsState, FriendsStorage, LostFriend } from './friends'
+import type {
+	ExtraPerson,
+	NameMatches,
+	NameQuery,
+	UserInfo,
+} from './relationships'
 import type { SyncedMap } from './sync'
 
 interface BlockedEntry {
@@ -47,7 +55,7 @@ interface BlockedEntry {
 	blockedAt: number
 }
 
-interface Settings {
+interface Settings extends FriendsState {
 	history: BlockedEntry[]
 	/** Block everyone on the list on every account you switch to. */
 	syncAcrossAccounts?: boolean
@@ -144,6 +152,25 @@ function schedule(api: Api, delayMs: number) {
 	timers.add(timer)
 }
 
+// ---- Lost friends -------------------------------------------------------------
+
+const friendsStorage = (api: Api): FriendsStorage => ({
+	get: () => api.jsonStorage.get(),
+	update: patch => save(api, current => patch(current)),
+})
+
+/** Compares the account's friends with the saved list, after Discord has had time to load them. */
+function scheduleFriends(api: Api, delayMs: number) {
+	const timer = setTimeout(() => {
+		timers.delete(timer)
+		if (stopped) return
+		checkFriends(friendsStorage(api))
+			.then(n => n && api.logger.log(`${n} friend(s) lost since last time`))
+			.catch(e => api.logger.error('Friends check failed', e))
+	}, delayMs)
+	timers.add(timer)
+}
+
 /** `undefined` while loading, `null` if the user couldn't be found. */
 function useUserInfo(id: string | null) {
 	const [info, setInfo] = useState<{ id: string; user: UserInfo | null }>()
@@ -234,30 +261,76 @@ function Avatar({
 	)
 }
 
-/** People found for [username], after a short pause in typing; `undefined` while searching. */
-function useUsernameSearch(username: string | null) {
-	const [found, setFound] = useState<{
-		username: string
-		matches: UsernameMatches
-	}>()
+/** People found for [query], after a short pause in typing; `undefined` while searching. */
+function useNameSearch(query: NameQuery | null, extra: ExtraPerson[]) {
+	const text = query?.text ?? null
+	const [found, setFound] = useState<{ text: string; matches: NameMatches }>()
 	useEffect(() => {
-		if (!username) return
+		if (!query) return
 		let active = true
 		const timer = setTimeout(() => {
-			findByUsername(username, () => !active).then(
-				matches => active && setFound({ username, matches }),
-				() => active && setFound({ username, matches: { similar: [] } }),
+			findByName(query, extra, () => !active).then(
+				matches => active && setFound({ text: query.text, matches }),
+				() =>
+					active && setFound({ text: query.text, matches: { similar: [] } }),
 			)
 		}, 400)
 		return () => {
 			active = false
 			clearTimeout(timer)
 		}
-	}, [username])
-	return username && found?.username === username ? found.matches : undefined
+	}, [text])
+	return text && found?.text === text ? found.matches : undefined
 }
 
-/** Others found for a username: tap one to pick them. */
+/** Lost friends, newest first, once each (they may be lost on several accounts). */
+function lostPeople(settings: Settings | undefined): LostFriend[] {
+	const seen = new Set<string>()
+	return (settings?.lostFriends ?? []).filter(l =>
+		seen.has(l.id) ? false : (seen.add(l.id), true),
+	)
+}
+
+/** Friends who are no longer friends: tap one to pick them. */
+function LostFriends({
+	people,
+	onPick,
+}: {
+	people: LostFriend[]
+	onPick(person: LostFriend): void
+}) {
+	const { TableRowGroup, TableRow } = Design
+	const [all, setAll] = useState(false)
+	const shown = all ? people : people.slice(0, 5)
+	return (
+		<TableRowGroup
+			title="Lost friends"
+			description="Friends who stopped being friends since this list started (on any of your accounts), even if you share nothing with them now. Tap one to pick them."
+		>
+			{shown.map(p => {
+				const info = toUserInfo(p)
+				return (
+					<TableRow
+						key={p.id}
+						label={p.name}
+						subLabel={`@${p.username} · ${new Date(p.at).toLocaleDateString()}`}
+						icon={<Avatar url={info.avatarUrl} size={32} />}
+						onPress={() => onPick(p)}
+						arrow
+					/>
+				)
+			})}
+			{people.length > 5 ? (
+				<TableRow
+					label={all ? 'Show fewer' : `Show all ${people.length}`}
+					onPress={() => setAll(!all)}
+				/>
+			) : null}
+		</TableRowGroup>
+	)
+}
+
+/** Others found by name: tap one to pick them. */
 function Suggestions({
 	users,
 	onPick,
@@ -551,26 +624,27 @@ function SettingsPage({ api }: { api: Api }) {
 	// Someone tapped in the "Did you mean" list.
 	const [picked, setPicked] = useState<string | null>(null)
 
+	const lost = lostPeople(settings)
 	const typedId = parseUserId(input)
-	const username = typedId ? null : parseUsername(input)
-	const search = useUsernameSearch(username)
+	const query = typedId ? null : parseNameQuery(input)
+	const search = useNameSearch(query, lost)
 	const id = typedId ?? picked ?? search?.exact?.id ?? null
 	const user = useUserInfo(id)
-	const searching = !!username && !search
+	const searching = !!query && !search
 	const notFound =
-		!!username && !!search && !search.exact && !search.similar.length
+		!!query && !!search && !search.exact && !search.similar.length
 	const error =
-		input.trim() && !typedId && !username
-			? 'Type a user ID (17 to 20 digits) or a username'
+		input.trim() && !typedId && !query
+			? 'Type at least 2 characters of a name or username, or a user ID'
 			: notFound
-				? `No one called @${username} among people you share a server, DM or friends list with. Use their ID instead.`
+				? `No one called "${input.trim()}" among people you share a server, DM or friends list with, or lost friends. Use their ID instead.`
 				: id && isCurrentUser(id)
 					? "You can't block yourself"
 					: id && isBlocked(id)
 						? 'This user is already blocked'
 						: undefined
 	const suggestions =
-		username && search && !search.exact && !picked ? search.similar : []
+		query && search && !search.exact && !picked ? search.similar : []
 
 	const history = settings?.history ?? []
 	const [checking, setChecking] = useState(false)
@@ -584,8 +658,8 @@ function SettingsPage({ api }: { api: Api }) {
 			<Stack spacing={24}>
 				<Stack spacing={12}>
 					<TextInput
-						label="User ID or username"
-						placeholder="123456789012345678 or username"
+						label="Name, username or user ID"
+						placeholder="Name, @username or 123456789012345678"
 						value={input}
 						onChange={(v: string) => {
 							setInput(v)
@@ -596,15 +670,24 @@ function SettingsPage({ api }: { api: Api }) {
 						errorMessage={error}
 						description={
 							searching
-								? `Looking for @${username}…`
+								? `Looking for "${input.trim()}"…`
 								: id || suggestions.length
 									? undefined
-									: 'Type their username, or paste their ID (turn on Developer Mode, then long-press them and copy their ID). By username, you can find people you share a server, DM or friends list with.'
+									: 'Type their name or username to find people you share a server, DM or friends list with, or lost friends. For anyone else, paste their ID (turn on Developer Mode, then long-press them and copy their ID).'
 						}
 					/>
 					{id && !error ? <UserPreview user={user} /> : null}
 					{suggestions.length ? (
 						<Suggestions users={suggestions} onPick={setPicked} />
+					) : null}
+					{!input.trim() && lost.length ? (
+						<LostFriends
+							people={lost}
+							onPick={p => {
+								setInput(`@${p.username}`)
+								setPicked(p.id)
+							}}
+						/>
 					) : null}
 					<Button
 						text="Block"
@@ -684,6 +767,19 @@ export default plugin<{ jsonStorage: Settings }>({
 			// Fires when an account connects: app start, reconnects, account switches.
 			onFluxEventDispatched('CONNECTION_OPEN', payload => {
 				schedule(api, 4000)
+				scheduleFriends(api, 5000)
+				return payload
+			}),
+			// Seen before Discord's store drops them, so it's still known they were a friend.
+			onFluxEventDispatched('RELATIONSHIP_REMOVE', payload => {
+				try {
+					onRelationshipRemove(friendsStorage(api), payload)
+				} catch {}
+				return payload
+			}),
+			// A new friend: saved in the list.
+			onFluxEventDispatched('RELATIONSHIP_ADD', payload => {
+				scheduleFriends(api, 2000)
 				return payload
 			}),
 			() => {
@@ -693,7 +789,10 @@ export default plugin<{ jsonStorage: Settings }>({
 			},
 		)
 		// Started while already logged in (e.g. just enabled).
-		if (currentUserId()) schedule(api, 4000)
+		if (currentUserId()) {
+			schedule(api, 4000)
+			scheduleFriends(api, 5000)
+		}
 	},
 	stop() {
 		AlertActionCreators.dismissAlert(ALERT_KEY)

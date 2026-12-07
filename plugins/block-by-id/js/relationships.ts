@@ -236,7 +236,7 @@ function defaultAvatarIndex(id: string, discriminator?: string): number {
 	return 0
 }
 
-function toUserInfo(raw: {
+export function toUserInfo(raw: {
 	id: string
 	username: string
 	global_name?: string | null
@@ -286,77 +286,136 @@ export function fetchUserInfo(userId: string): Promise<UserInfo | null> {
 	return request
 }
 
-// ---- Finding someone by username ------------------------------------------
+// ---- Finding someone by name ----------------------------------------------
 
-/**
- * A username typed in (with or without `@`), lowercased: 2 to 32 of a-z, 0-9, `_` and `.`; or an
- * old-style `name#1234`. `null` if it can't be one.
- */
-export function parseUsername(input: string): string | null {
-	const s = input.trim().replace(/^@/, '')
-	if (/^[a-z0-9_.]{2,32}$/i.test(s)) return s.toLowerCase()
-	if (/^[^#@:]{2,32}#\d{4}$/.test(s)) return s.toLowerCase()
-	return null
+export interface NameQuery {
+	/** Lowercased, without a leading `@`. */
+	text: string
+	/** It could be a username (or an old `name#1234`), so an exact username match counts. */
+	username: boolean
 }
 
-const tagOf = (u: User) =>
+/** What was typed, if it can be searched for: at least 2 characters. */
+export function parseNameQuery(input: string): NameQuery | null {
+	const text = input.trim().replace(/^@/, '').toLowerCase()
+	if (text.length < 2 || text.length > 40) return null
+	return {
+		text,
+		username:
+			/^[a-z0-9_.]{2,32}$/.test(text) || /^[^#@:]{2,32}#\d{4}$/.test(text),
+	}
+}
+
+/** Someone to search among who Discord may have forgotten (a lost friend). */
+export interface ExtraPerson {
+	id: string
+	username: string
+	name: string
+	avatar?: string | null
+	discriminator?: string
+}
+
+interface Candidate {
+	user: User
+	/** Display name, and your nickname for them if they're a friend. */
+	names: string[]
+}
+
+const tagOf = (u: { username: string; discriminator?: string }) =>
 	(u.discriminator && u.discriminator !== '0'
 		? `${u.username}#${u.discriminator}`
 		: u.username
 	).toLowerCase()
 
-/** Everyone Discord has loaded: people from your servers, DMs and friends list. */
-function knownUsers(): User[] {
+/** Everyone Discord has loaded (servers, DMs, friends), plus [extra]. */
+function candidates(extra: ExtraPerson[]): Candidate[] {
 	const all = userStore()?.getUsers?.()
-	if (!all) return []
-	return (Array.isArray(all) ? all : Object.values(all)).filter(
-		u => typeof u?.username === 'string',
-	)
-}
-
-/** Known users matching [query]: the exact username first, then names that start with it. */
-function matchUsers(query: string, limit: number): User[] {
-	const me = currentUserId()
-	const scored: Array<[number, User]> = []
-	for (const u of knownUsers()) {
-		if (u.id === me) continue
-		const tag = tagOf(u)
-		const name = (u.globalName ?? '').toLowerCase()
-		const score =
-			tag === query
-				? 0
-				: tag.startsWith(query)
-					? 1
-					: name.startsWith(query)
-						? 2
-						: tag.includes(query) || name.includes(query)
-							? 3
-							: -1
-		if (score >= 0) scored.push([score, u])
+	const users = all ? (Array.isArray(all) ? all : Object.values(all)) : []
+	const rel = relationshipStore() as any
+	const byId = new Map<string, Candidate>()
+	for (const u of users) {
+		if (typeof u?.username !== 'string') continue
+		const nick = rel?.getNickname?.(u.id)
+		byId.set(u.id, {
+			user: u,
+			names: [u.globalName, nick]
+				.filter(Boolean)
+				.map(n => String(n).toLowerCase()),
+		})
 	}
-	scored.sort((a, b) => a[0] - b[0] || tagOf(a[1]).localeCompare(tagOf(b[1])))
-	return scored.slice(0, limit).map(([, u]) => u)
+	for (const p of extra) {
+		const known = byId.get(p.id)
+		if (known) {
+			known.names.push(p.name.toLowerCase())
+			continue
+		}
+		byId.set(p.id, {
+			user: {
+				id: p.id,
+				username: p.username,
+				globalName: p.name,
+				avatar: p.avatar,
+				discriminator: p.discriminator,
+			},
+			names: [p.name.toLowerCase()],
+		})
+	}
+	return [...byId.values()]
 }
 
-export interface UsernameMatches {
-	/** The one user with exactly that username, if found. */
+/**
+ * How well [c] matches: 0 its exact username, 1 its exact name, 2 a username starting with it,
+ * 3 a name starting with it, 4 one containing it; -1 no match.
+ */
+function scoreOf(c: Candidate, q: NameQuery): number {
+	const tag = tagOf(c.user)
+	if (q.username && tag === q.text) return 0
+	if (c.names.includes(q.text)) return 1
+	if (tag.startsWith(q.text)) return 2
+	if (c.names.some(n => n.startsWith(q.text))) return 3
+	if (tag.includes(q.text) || c.names.some(n => n.includes(q.text))) return 4
+	return -1
+}
+
+export interface NameMatches {
+	/** The one person it must be: their exact username, or the only one with exactly that name. */
 	exact?: UserInfo
-	/** Others whose name starts with or contains it. */
+	/** Others whose name or username matches. */
 	similar: UserInfo[]
 }
 
-const toMatches = (query: string, users: User[]): UsernameMatches => {
-	const exact = users.find(u => tagOf(u) === query)
+function match(
+	q: NameQuery,
+	extra: ExtraPerson[],
+): NameMatches & { done: boolean } {
+	const me = currentUserId()
+	const scored: Array<[number, Candidate]> = []
+	for (const c of candidates(extra)) {
+		if (c.user.id === me) continue
+		const score = scoreOf(c, q)
+		if (score >= 0) scored.push([score, c])
+	}
+	scored.sort(
+		(a, b) => a[0] - b[0] || tagOf(a[1].user).localeCompare(tagOf(b[1].user)),
+	)
+	const byUsername = scored.find(([s]) => s === 0)
+	const byName = scored.filter(([s]) => s === 1)
+	const exact = byUsername ?? (byName.length === 1 ? byName[0] : undefined)
 	return {
-		exact: exact ? toUserInfo(exact) : undefined,
-		similar: users.filter(u => u !== exact).map(toUserInfo),
+		exact: exact ? toUserInfo(exact[1].user) : undefined,
+		similar: scored
+			.filter(e => e !== exact)
+			.slice(0, 8)
+			.map(([, c]) => toUserInfo(c.user)),
+		done: !!exact,
 	}
 }
 
 /**
- * Asks your servers for members whose name starts with [query], as Discord's own member search
- * does (GuildActionCreators.requestMembers(guildIds, query, limit, presences) in Discord 358: a
- * GUILD_MEMBERS_REQUEST to the gateway; the members found are added to UserStore).
+ * Asks your servers for members whose username or server nickname starts with [query], as
+ * Discord's own member search does (GuildActionCreators.requestMembers(guildIds, query, limit,
+ * presences) in Discord 358: a GUILD_MEMBERS_REQUEST to the gateway; the members found are added
+ * to UserStore).
  */
 function requestServerMembers(query: string) {
 	const [actions] = lookupModule(
@@ -376,23 +435,23 @@ function requestServerMembers(query: string) {
 const sleep = (ms: number) => new Promise(ok => setTimeout(ok, ms))
 
 /**
- * Finds people by [username] (from parseUsername). Discord has no lookup by username for
- * accounts (the only endpoint that takes one sends a friend request), so this looks among people
- * Discord knows, then asks your servers and looks again.
+ * Finds people by username or name. Discord has no lookup by username for accounts (the only
+ * endpoint that takes one sends a friend request), so this looks among the people Discord knows
+ * and [extra] (lost friends), then asks your servers and looks again.
  */
-export async function findByUsername(
-	username: string,
+export async function findByName(
+	q: NameQuery,
+	extra: ExtraPerson[] = [],
 	isCancelled: () => boolean = () => false,
-): Promise<UsernameMatches> {
-	let found = matchUsers(username, 8)
-	if (found.some(u => tagOf(u) === username)) return toMatches(username, found)
+): Promise<NameMatches> {
+	let found = match(q, extra)
+	if (found.done) return found
 	// Server search matches the start of names; an old name#1234 is searched by its name.
-	if (!requestServerMembers(username.replace(/#\d{4}$/, '')))
-		return toMatches(username, found)
+	if (!requestServerMembers(q.text.replace(/#\d{4}$/, ''))) return found
 	for (let waited = 0; waited < 3000 && !isCancelled(); waited += 300) {
 		await sleep(300)
-		found = matchUsers(username, 8)
-		if (found.some(u => tagOf(u) === username)) break
+		found = match(q, extra)
+		if (found.done) break
 	}
-	return toMatches(username, found)
+	return found
 }
