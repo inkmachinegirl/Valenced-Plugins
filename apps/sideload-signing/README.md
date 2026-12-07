@@ -7,6 +7,7 @@ over earlier ones:
 - Kruzty Dynamics (inkmachinegirl fork, `status-shows-song`), `seiraneko.kruztydynamics`
 - Media Bridge (`companion/`), `dev.ketsuyumi.mediabridge`: set `MEDIA_BRIDGE_KEYSTORE` to this file and
   the three passwords/alias env vars to `sideload` before `./gradlew assembleRelease`
+- Follower Sorter (`apps/x-follower-sorter`), `dev.ketsuyumi.xfollowers`: its build signs with this key
 
 | | |
 |---|---|
