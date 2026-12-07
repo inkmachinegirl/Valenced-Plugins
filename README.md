@@ -27,14 +27,20 @@ for you): search your servers' emoji in the DM options, or paste `<:name:id>`, `
 
 ### Block by ID (`dev.ketsuyumi.block-by-id`)
 
-Block any Discord user by their user ID, even when you share no server or DM with them.
+Block any Discord user by their user ID, even when you share no server or DM with them, or by their username.
 
-1. In Discord, turn on **Developer Mode** (Settings > Advanced), then long-press a user and **Copy User ID**.
-   Someone can also send you their ID.
-2. Open **Settings > Valenced > Plugins > Block by ID**.
-3. Paste the ID (a plain ID or a `<@123…>` mention both work) and tap **Block**, then confirm.
+1. Open **Settings > Valenced > Plugins > Block by ID**.
+2. Type their **username** (`@` optional), or paste their **user ID** (a plain ID or a `<@123…>` mention both work).
+   For an ID, turn on **Developer Mode** (Settings > Advanced), then long-press a user and **Copy User ID**;
+   someone can also send you their ID.
+3. Tap **Block**, then confirm.
 
-When you paste an ID, the page shows that person's profile picture and name before you block. Everyone you block here
+By username, it finds people you share a server, DM or friends list with: it looks among the people Discord has
+loaded, then asks your servers the way Discord's own member search does. Discord has no other way to look up an
+account by username (the only one sends a friend request), so for anyone else use their ID. If no one has exactly
+that username, similar names are listed under **Did you mean**; tap one to pick them.
+
+Before you block, the page shows that person's profile picture and name. Everyone you block here
 goes on **your block list**, which is shared by every account on the device. Each row's button shows the account you
 are on right now: **Unblock** if they're blocked on it; otherwise **✕** (take them off the list), **Ignore** (Discord's
 Ignore: hide their messages and mute notifications without blocking; becomes **Unignore**) and **Block**. So after switching accounts you can block the same people with one tap each. Unblocking only affects the current

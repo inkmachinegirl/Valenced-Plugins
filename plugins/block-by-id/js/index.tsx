@@ -9,24 +9,32 @@ import {
 	lookupModuleWithImportedPath,
 } from '@valenced/discord/utils/modules/finders'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, DeviceEventEmitter, Image, Pressable, ScrollView } from 'react-native'
+import {
+	ActivityIndicator,
+	DeviceEventEmitter,
+	Image,
+	Pressable,
+	ScrollView,
+} from 'react-native'
 import {
 	blockUser,
 	currentUserId,
 	errorMessage,
 	fetchUserInfo,
+	findByUsername,
 	ignoreUser,
 	isBlocked,
 	isCurrentUser,
 	isIgnored,
 	parseUserId,
+	parseUsername,
 	subscribeRelationships,
 	unblockUser,
 	unignoreUser,
 } from './relationships'
 import { describeResult, syncAccount } from './sync'
 import type { PluginApi } from '@valenced/plugins/types'
-import type { UserInfo } from './relationships'
+import type { UserInfo, UsernameMatches } from './relationships'
 import type { SyncedMap } from './sync'
 
 interface BlockedEntry {
@@ -161,7 +169,8 @@ function useUserInfo(id: string | null) {
  * no browser is involved. (Linking.openURL with discord://-/users/ was refused on 1.3.4.) A wait
  * started with the plugin picks the sheet up as soon as Discord loads it.
  */
-const PROFILE_SHEET = 'modules/user_profile/native/showUserProfileActionSheet.tsx'
+const PROFILE_SHEET =
+	'modules/user_profile/native/showUserProfileActionSheet.tsx'
 let profileSheet: ((options: { userId: string }) => void) | undefined
 function sheetNow() {
 	if (profileSheet) return profileSheet
@@ -179,10 +188,15 @@ function openProfile(userId: string) {
 		} catch {}
 	}
 	try {
-		DeviceEventEmitter.emit('url', { url: `https://discord.com/users/${userId}` })
+		DeviceEventEmitter.emit('url', {
+			url: `https://discord.com/users/${userId}`,
+		})
 		if (!hinted) {
 			hinted = true
-			toast('If no profile opens, open anyone\'s profile in chat once, then try again', 'default')
+			toast(
+				"If no profile opens, open anyone's profile in chat once, then try again",
+				'default',
+			)
 		}
 	} catch {
 		toast("Couldn't open the profile", 'critical')
@@ -191,7 +205,15 @@ function openProfile(userId: string) {
 let hinted = false
 
 /** A profile picture; with [userId], tapping it opens their profile. */
-function Avatar({ url, size, userId }: { url?: string; size: number; userId?: string }) {
+function Avatar({
+	url,
+	size,
+	userId,
+}: {
+	url?: string
+	size: number
+	userId?: string
+}) {
 	if (!url) return null
 	const image = (
 		<Image
@@ -209,6 +231,54 @@ function Avatar({ url, size, userId }: { url?: string; size: number; userId?: st
 		>
 			{image}
 		</Pressable>
+	)
+}
+
+/** People found for [username], after a short pause in typing; `undefined` while searching. */
+function useUsernameSearch(username: string | null) {
+	const [found, setFound] = useState<{
+		username: string
+		matches: UsernameMatches
+	}>()
+	useEffect(() => {
+		if (!username) return
+		let active = true
+		const timer = setTimeout(() => {
+			findByUsername(username, () => !active).then(
+				matches => active && setFound({ username, matches }),
+				() => active && setFound({ username, matches: { similar: [] } }),
+			)
+		}, 400)
+		return () => {
+			active = false
+			clearTimeout(timer)
+		}
+	}, [username])
+	return username && found?.username === username ? found.matches : undefined
+}
+
+/** Others found for a username: tap one to pick them. */
+function Suggestions({
+	users,
+	onPick,
+}: {
+	users: UserInfo[]
+	onPick(id: string): void
+}) {
+	const { TableRowGroup, TableRow } = Design
+	return (
+		<TableRowGroup title="Did you mean">
+			{users.map(u => (
+				<TableRow
+					key={u.id}
+					label={u.name}
+					subLabel={`@${u.username}`}
+					icon={<Avatar url={u.avatarUrl} size={32} />}
+					onPress={() => onPick(u.id)}
+					arrow
+				/>
+			))}
+		</TableRowGroup>
 	)
 }
 
@@ -297,7 +367,9 @@ function UserPreview({ user }: { user: UserInfo | null | undefined }) {
 	return (
 		<Card>
 			<Stack direction="horizontal" spacing={12} align="center">
-				{user ? <Avatar url={user.avatarUrl} size={48} userId={user.id} /> : null}
+				{user ? (
+					<Avatar url={user.avatarUrl} size={48} userId={user.id} />
+				) : null}
 				<Stack spacing={2} style={{ flex: 1 }}>
 					<Text variant="text-md/semibold">
 						{user === undefined
@@ -403,7 +475,13 @@ function BlockedRow({ api, entry }: { api: Api; entry: BlockedEntry }) {
 		<TableRow
 			label={name}
 			subLabel={`${user ? `@${user.username} · ` : ''}${entry.id} · ${new Date(entry.blockedAt).toLocaleDateString()}`}
-			icon={<Avatar url={user?.avatarUrl ?? entry.avatarUrl} size={40} userId={entry.id} />}
+			icon={
+				<Avatar
+					url={user?.avatarUrl ?? entry.avatarUrl}
+					size={40}
+					userId={entry.id}
+				/>
+			}
 			trailing={
 				blocked ? (
 					<Button
@@ -470,17 +548,29 @@ function SettingsPage({ api }: { api: Api }) {
 	} = Design
 	const settings = api.jsonStorage.use()
 	const [input, setInput] = useState('')
+	// Someone tapped in the "Did you mean" list.
+	const [picked, setPicked] = useState<string | null>(null)
 
-	const id = parseUserId(input)
+	const typedId = parseUserId(input)
+	const username = typedId ? null : parseUsername(input)
+	const search = useUsernameSearch(username)
+	const id = typedId ?? picked ?? search?.exact?.id ?? null
 	const user = useUserInfo(id)
+	const searching = !!username && !search
+	const notFound =
+		!!username && !!search && !search.exact && !search.similar.length
 	const error =
-		input.trim() && !id
-			? 'A Discord ID is a 17 to 20 digit number'
-			: id && isCurrentUser(id)
-				? "You can't block yourself"
-				: id && isBlocked(id)
-					? 'This user is already blocked'
-					: undefined
+		input.trim() && !typedId && !username
+			? 'Type a user ID (17 to 20 digits) or a username'
+			: notFound
+				? `No one called @${username} among people you share a server, DM or friends list with. Use their ID instead.`
+				: id && isCurrentUser(id)
+					? "You can't block yourself"
+					: id && isBlocked(id)
+						? 'This user is already blocked'
+						: undefined
+	const suggestions =
+		username && search && !search.exact && !picked ? search.similar : []
 
 	const history = settings?.history ?? []
 	const [checking, setChecking] = useState(false)
@@ -494,20 +584,28 @@ function SettingsPage({ api }: { api: Api }) {
 			<Stack spacing={24}>
 				<Stack spacing={12}>
 					<TextInput
-						label="Discord user ID"
-						placeholder="123456789012345678"
+						label="User ID or username"
+						placeholder="123456789012345678 or username"
 						value={input}
-						onChange={setInput}
+						onChange={(v: string) => {
+							setInput(v)
+							setPicked(null)
+						}}
 						isClearable
 						status={error ? 'error' : 'default'}
 						errorMessage={error}
 						description={
-							id
-								? undefined
-								: 'Turn on Developer Mode in Discord, then long-press a user and copy their ID.'
+							searching
+								? `Looking for @${username}…`
+								: id || suggestions.length
+									? undefined
+									: 'Type their username, or paste their ID (turn on Developer Mode, then long-press them and copy their ID). By username, you can find people you share a server, DM or friends list with.'
 						}
 					/>
 					{id && !error ? <UserPreview user={user} /> : null}
+					{suggestions.length ? (
+						<Suggestions users={suggestions} onPick={setPicked} />
+					) : null}
 					<Button
 						text="Block"
 						variant="destructive"
@@ -516,6 +614,7 @@ function SettingsPage({ api }: { api: Api }) {
 							if (!id) return
 							confirmBlock(api, id, user ?? null)
 							setInput('')
+							setPicked(null)
 						}}
 					/>
 				</Stack>

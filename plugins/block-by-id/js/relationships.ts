@@ -58,6 +58,7 @@ interface User {
 interface UserStore {
 	getUser(userId: string): User | undefined
 	getCurrentUser(): User | undefined
+	getUsers?(): Record<string, User> | User[]
 }
 
 /** Normalises user input: trims spaces and strips a `<@id>` / `<@!id>` mention. */
@@ -283,4 +284,115 @@ export function fetchUserInfo(userId: string): Promise<UserInfo | null> {
 	request.then(info => info ?? userCache.delete(userId))
 	userCache.set(userId, request)
 	return request
+}
+
+// ---- Finding someone by username ------------------------------------------
+
+/**
+ * A username typed in (with or without `@`), lowercased: 2 to 32 of a-z, 0-9, `_` and `.`; or an
+ * old-style `name#1234`. `null` if it can't be one.
+ */
+export function parseUsername(input: string): string | null {
+	const s = input.trim().replace(/^@/, '')
+	if (/^[a-z0-9_.]{2,32}$/i.test(s)) return s.toLowerCase()
+	if (/^[^#@:]{2,32}#\d{4}$/.test(s)) return s.toLowerCase()
+	return null
+}
+
+const tagOf = (u: User) =>
+	(u.discriminator && u.discriminator !== '0'
+		? `${u.username}#${u.discriminator}`
+		: u.username
+	).toLowerCase()
+
+/** Everyone Discord has loaded: people from your servers, DMs and friends list. */
+function knownUsers(): User[] {
+	const all = userStore()?.getUsers?.()
+	if (!all) return []
+	return (Array.isArray(all) ? all : Object.values(all)).filter(
+		u => typeof u?.username === 'string',
+	)
+}
+
+/** Known users matching [query]: the exact username first, then names that start with it. */
+function matchUsers(query: string, limit: number): User[] {
+	const me = currentUserId()
+	const scored: Array<[number, User]> = []
+	for (const u of knownUsers()) {
+		if (u.id === me) continue
+		const tag = tagOf(u)
+		const name = (u.globalName ?? '').toLowerCase()
+		const score =
+			tag === query
+				? 0
+				: tag.startsWith(query)
+					? 1
+					: name.startsWith(query)
+						? 2
+						: tag.includes(query) || name.includes(query)
+							? 3
+							: -1
+		if (score >= 0) scored.push([score, u])
+	}
+	scored.sort((a, b) => a[0] - b[0] || tagOf(a[1]).localeCompare(tagOf(b[1])))
+	return scored.slice(0, limit).map(([, u]) => u)
+}
+
+export interface UsernameMatches {
+	/** The one user with exactly that username, if found. */
+	exact?: UserInfo
+	/** Others whose name starts with or contains it. */
+	similar: UserInfo[]
+}
+
+const toMatches = (query: string, users: User[]): UsernameMatches => {
+	const exact = users.find(u => tagOf(u) === query)
+	return {
+		exact: exact ? toUserInfo(exact) : undefined,
+		similar: users.filter(u => u !== exact).map(toUserInfo),
+	}
+}
+
+/**
+ * Asks your servers for members whose name starts with [query], as Discord's own member search
+ * does (GuildActionCreators.requestMembers(guildIds, query, limit, presences) in Discord 358: a
+ * GUILD_MEMBERS_REQUEST to the gateway; the members found are added to UserStore).
+ */
+function requestServerMembers(query: string) {
+	const [actions] = lookupModule(
+		(withProps as any)('requestMembers', 'requestMembersById'),
+	) as unknown as [any]
+	if (typeof actions?.requestMembers !== 'function') return false
+	const guilds = (Stores as any).GuildStore
+	const ids: string[] =
+		guilds?.getGuildIds?.() ?? Object.keys(guilds?.getGuilds?.() ?? {})
+	if (!ids.length) return false
+	// A handful of servers per request, the way Discord asks.
+	for (let i = 0; i < ids.length; i += 25)
+		actions.requestMembers(ids.slice(i, i + 25), query, 10, false)
+	return true
+}
+
+const sleep = (ms: number) => new Promise(ok => setTimeout(ok, ms))
+
+/**
+ * Finds people by [username] (from parseUsername). Discord has no lookup by username for
+ * accounts (the only endpoint that takes one sends a friend request), so this looks among people
+ * Discord knows, then asks your servers and looks again.
+ */
+export async function findByUsername(
+	username: string,
+	isCancelled: () => boolean = () => false,
+): Promise<UsernameMatches> {
+	let found = matchUsers(username, 8)
+	if (found.some(u => tagOf(u) === username)) return toMatches(username, found)
+	// Server search matches the start of names; an old name#1234 is searched by its name.
+	if (!requestServerMembers(username.replace(/#\d{4}$/, '')))
+		return toMatches(username, found)
+	for (let waited = 0; waited < 3000 && !isCancelled(); waited += 300) {
+		await sleep(300)
+		found = matchUsers(username, 8)
+		if (found.some(u => tagOf(u) === username)) break
+	}
+	return toMatches(username, found)
 }
