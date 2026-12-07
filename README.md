@@ -41,11 +41,18 @@ member search does. Discord has no other way to look up an account by username (
 request), so for anyone else use their ID. If it isn't certain who you mean, matches are listed under
 **Did you mean**; tap one to pick them.
 
-**Lost friends**: Discord forgets someone once they're no longer your friend and you share nothing else, so the
-plugin keeps its own copy of each account's friends list. Anyone who drops off it (unfriended while Discord is open,
-or found missing the next time the account connects) is listed under **Lost friends** when the box is empty, and the
-search finds them by name too. Removals you made yourself are listed the same way. It only knows about friends
-lost after it was installed (1.5.0).
+**People** (shown when the box is empty, in its own scrolling list) has two tabs:
+
+- **Lost friends**: friends who aren't anymore. Discord forgets someone once they're no longer your friend and you
+  share nothing else, so the plugin keeps its own copy of each account's friends list: anyone who drops off it
+  (unfriended while Discord is open, or found missing the next time the account connects) is listed. Removals you made
+  yourself are listed the same way. With **I Remember You** (MarkLong0467) installed, everyone in its Friends group who
+  isn't your friend now is listed too, so friends from before Block by ID started keeping track show up right away.
+- **Everyone**: everyone I Remember You saved (your friends, DMs and group DMs, people you mention or reply to, the owners
+  of your servers and the members of servers you own), with where they were met. Only its saved file is read
+  (`storage.json` in its storage folder); it saves every three minutes.
+
+Tap someone to pick them. The search box finds all of them by name too.
 
 Before you block, the page shows that person's profile picture and name. Everyone you block here,
 and everyone already blocked on your accounts (from Discord's own menus too, added a few seconds after an account

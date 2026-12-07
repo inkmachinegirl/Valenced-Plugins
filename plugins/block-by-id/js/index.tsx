@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react'
 import {
 	ActivityIndicator,
 	DeviceEventEmitter,
+	FlatList,
 	Image,
 	Pressable,
 	ScrollView,
@@ -27,6 +28,7 @@ import {
 	ignoreUser,
 	isBlocked,
 	isCurrentUser,
+	isFriend,
 	isIgnored,
 	knownUserInfo,
 	ownAccountIds,
@@ -37,6 +39,7 @@ import {
 	unblockUser,
 	unignoreUser,
 } from './relationships'
+import { loadRemembered } from './remembered'
 import { describeResult, syncAccount } from './sync'
 import type { PluginApi } from '@valenced/plugins/types'
 import type { FriendsState, FriendsStorage, LostFriend } from './friends'
@@ -46,6 +49,7 @@ import type {
 	NameQuery,
 	UserInfo,
 } from './relationships'
+import type { RememberedPerson } from './remembered'
 import type { SyncedMap } from './sync'
 
 interface BlockedEntry {
@@ -352,41 +356,154 @@ function lostPeople(settings: Settings | undefined): LostFriend[] {
 	)
 }
 
-/** Friends who are no longer friends: tap one to pick them. */
-function LostFriends({
+/** Someone in the People list. */
+interface Person {
+	id: string
+	name: string
+	username: string
+	avatarUrl: string
+	/** Where they're from, and when. */
+	detail: string
+	/** Was your friend and isn't now. */
+	lost: boolean
+}
+
+/** Everything I Remember You saved, read once each time the page opens. */
+function useRemembered() {
+	const [people, setPeople] = useState<RememberedPerson[] | null>()
+	useEffect(() => {
+		let active = true
+		loadRemembered().then(
+			p => active && setPeople(p ?? null),
+			() => active && setPeople(null),
+		)
+		return () => {
+			active = false
+		}
+	}, [])
+	return people
+}
+
+const dayOf = (ms: number) => (ms ? new Date(ms).toLocaleDateString() : '')
+
+/**
+ * The People list: friends you lost (the plugin's own record, and anyone in I Remember You's
+ * Friends group who isn't your friend now) and everyone I Remember You saved.
+ */
+function peopleOf(
+	lost: LostFriend[],
+	remembered: RememberedPerson[] | null | undefined,
+): Person[] {
+	const me = currentUserId()
+	const own = new Set(ownAccountIds())
+	const out = new Map<string, Person>()
+	for (const l of lost) {
+		if (isBlocked(l.id)) continue
+		out.set(l.id, {
+			id: l.id,
+			name: l.name,
+			username: l.username,
+			avatarUrl: toUserInfo(l).avatarUrl,
+			detail: `Lost friend · ${dayOf(l.at)}`,
+			lost: true,
+		})
+	}
+	for (const r of remembered ?? []) {
+		if (out.has(r.id) || r.id === me || own.has(r.id)) continue
+		const known = knownUserInfo(r.id)
+		const lostNow = r.wasFriend && !isFriend(r.id)
+		const blocked = isBlocked(r.id)
+		out.set(r.id, {
+			id: r.id,
+			name: known?.name ?? r.tag,
+			username: known?.username ?? r.username,
+			avatarUrl:
+				known?.avatarUrl ??
+				r.iconURL ??
+				toUserInfo({ id: r.id, username: r.username }).avatarUrl,
+			detail: [
+				blocked ? 'Blocked' : lostNow ? 'Not your friend now' : '',
+				r.where.slice(0, 2).join(', ') +
+					(r.where.length > 2 ? ` +${r.where.length - 2}` : ''),
+				dayOf(r.seenAt),
+			]
+				.filter(Boolean)
+				.join(' · '),
+			lost: lostNow && !blocked,
+		})
+	}
+	return [...out.values()]
+}
+
+/** People to block, in their own scrolling list: tap one to pick them. */
+function PeopleList({
 	people,
+	remembered,
 	onPick,
 }: {
-	people: LostFriend[]
-	onPick(person: LostFriend): void
+	people: Person[]
+	remembered: RememberedPerson[] | null | undefined
+	onPick(person: Person): void
 }) {
-	const { TableRowGroup, TableRow } = Design
-	const [all, setAll] = useState(false)
-	const shown = all ? people : people.slice(0, 5)
+	const { TableRowGroup, TableRow, Stack, Button, Text } = Design
+	const [tab, setTab] = useState<'lost' | 'all'>('lost')
+	const lostOnes = people.filter(p => p.lost)
+	const shown = tab === 'lost' ? lostOnes : people
 	return (
 		<TableRowGroup
-			title="Lost friends"
-			description="Friends who stopped being friends since this list started (on any of your accounts), even if you share nothing with them now. Tap one to pick them."
+			title="People"
+			description={
+				remembered === null
+					? "Lost friends are friends who stopped being friends since 1.5.0. Install I Remember You (MarkLong0467) to also see everyone you've talked to and friends from before."
+					: "Lost friends: friends who aren't anymore. Everyone: people I Remember You saved (friends, DMs, people you replied to, server owners and members of servers you own). Tap one to pick them."
+			}
 		>
-			{shown.map(p => {
-				const info = toUserInfo(p)
-				return (
-					<TableRow
-						key={p.id}
-						label={p.name}
-						subLabel={`@${p.username} · ${new Date(p.at).toLocaleDateString()}`}
-						icon={<Avatar url={info.avatarUrl} size={32} />}
-						onPress={() => onPick(p)}
-						arrow
-					/>
-				)
-			})}
-			{people.length > 5 ? (
-				<TableRow
-					label={all ? 'Show fewer' : `Show all ${people.length}`}
-					onPress={() => setAll(!all)}
+			<Stack direction="horizontal" spacing={8} style={{ padding: 12 }}>
+				<Button
+					text={`Lost friends (${lostOnes.length})`}
+					size="sm"
+					variant={tab === 'lost' ? 'primary' : 'secondary'}
+					onPress={() => setTab('lost')}
 				/>
-			) : null}
+				<Button
+					text={`Everyone (${people.length})`}
+					size="sm"
+					variant={tab === 'all' ? 'primary' : 'secondary'}
+					onPress={() => setTab('all')}
+				/>
+			</Stack>
+			{shown.length ? (
+				<FlatList
+					data={shown}
+					keyExtractor={(p: Person) => p.id}
+					style={{ height: Math.min(420, shown.length * 64 + 8) }}
+					nestedScrollEnabled
+					keyboardShouldPersistTaps="handled"
+					initialNumToRender={12}
+					windowSize={7}
+					renderItem={({ item }: { item: Person }) => (
+						<TableRow
+							label={item.name}
+							subLabel={`@${item.username} · ${item.detail}`}
+							icon={<Avatar url={item.avatarUrl} size={32} />}
+							onPress={() => onPick(item)}
+							arrow
+						/>
+					)}
+				/>
+			) : (
+				<Text
+					variant="text-sm/medium"
+					color="text-muted"
+					style={{ padding: 12 }}
+				>
+					{remembered === undefined
+						? 'Loading…'
+						: tab === 'lost'
+							? 'No lost friends yet.'
+							: 'No one saved yet.'}
+				</Text>
+			)}
 		</TableRowGroup>
 	)
 }
@@ -686,11 +803,24 @@ function SettingsPage({ api }: { api: Api }) {
 	const [picked, setPicked] = useState<string | null>(null)
 
 	const lost = lostPeople(settings)
+	const remembered = useRemembered()
+	const people = peopleOf(lost, remembered)
 	const typedId = parseUserId(input)
 	const query = typedId ? null : parseNameQuery(input)
-	const search = useNameSearch(query, lost)
+	const search = useNameSearch(query, people)
 	const id = typedId ?? picked ?? search?.exact?.id ?? null
-	const user = useUserInfo(id)
+	const looked = useUserInfo(id)
+	// Someone only the plugin knows (a lost friend, someone I Remember You saved): what it saved,
+	// if Discord can't say.
+	const saved: UserInfo | undefined = (() => {
+		if (!id) return undefined
+		if (search?.exact?.id === id) return search.exact
+		const p = people.find(x => x.id === id)
+		return p
+			? { id: p.id, name: p.name, username: p.username, avatarUrl: p.avatarUrl }
+			: search?.similar.find(x => x.id === id)
+	})()
+	const user = looked ?? saved ?? looked
 	const searching = !!query && !search
 	const notFound =
 		!!query && !!search && !search.exact && !search.similar.length
@@ -741,9 +871,10 @@ function SettingsPage({ api }: { api: Api }) {
 					{suggestions.length ? (
 						<Suggestions users={suggestions} onPick={setPicked} />
 					) : null}
-					{!input.trim() && lost.length ? (
-						<LostFriends
-							people={lost}
+					{!input.trim() ? (
+						<PeopleList
+							people={people}
+							remembered={remembered}
 							onPick={p => {
 								setInput(`@${p.username}`)
 								setPicked(p.id)

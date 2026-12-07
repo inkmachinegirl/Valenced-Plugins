@@ -326,12 +326,14 @@ export function parseNameQuery(input: string): NameQuery | null {
 	}
 }
 
-/** Someone to search among who Discord may have forgotten (a lost friend). */
+/** Someone to search among who Discord may have forgotten (a lost friend, someone remembered). */
 export interface ExtraPerson {
 	id: string
 	username: string
 	name: string
 	avatar?: string | null
+	/** A full picture link, used instead of [avatar]. */
+	avatarUrl?: string
 	discriminator?: string
 }
 
@@ -339,6 +341,12 @@ interface Candidate {
 	user: User
 	/** Display name, and your nickname for them if they're a friend. */
 	names: string[]
+	avatarUrl?: string
+}
+
+const infoOf = (c: Candidate): UserInfo => {
+	const info = toUserInfo(c.user)
+	return c.avatarUrl ? { ...info, avatarUrl: c.avatarUrl } : info
 }
 
 const tagOf = (u: { username: string; discriminator?: string }) =>
@@ -378,6 +386,7 @@ function candidates(extra: ExtraPerson[]): Candidate[] {
 				discriminator: p.discriminator,
 			},
 			names: [p.name.toLowerCase()],
+			avatarUrl: p.avatarUrl,
 		})
 	}
 	return [...byId.values()]
@@ -422,11 +431,11 @@ function match(
 	const byName = scored.filter(([s]) => s === 1)
 	const exact = byUsername ?? (byName.length === 1 ? byName[0] : undefined)
 	return {
-		exact: exact ? toUserInfo(exact[1].user) : undefined,
+		exact: exact ? infoOf(exact[1]) : undefined,
 		similar: scored
 			.filter(e => e !== exact)
 			.slice(0, 8)
-			.map(([, c]) => toUserInfo(c.user)),
+			.map(([, c]) => infoOf(c)),
 		done: !!exact,
 	}
 }
