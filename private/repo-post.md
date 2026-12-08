@@ -45,6 +45,7 @@ Add this in Settings > Plugins > Advanced > Repository URL:
 • **Quick Access** `1.4.4`: reload, Friends, Plugins and Performance Monitor buttons on the YouBar, each with its own switch
 • **Quick Folders** `1.2.0`: long-press a server to move it to a folder, no dragging
 • **Remove Activity** `1.0.0`: remove games, songs and shows from your profile's Recent activity, like Clear Game History on PC
+• **Reply in DM** `1.0.0`: long-press a message in a server or group chat and choose Reply in DM: their DM opens with the message quoted and linked in the box, so you only type your reply
 • **Sekai Stickers** `1.0.0`: make Project Sekai stickers from a Sekai tab in the emoji/GIF/sticker picker (character, text, size, tilt and curve), then send or save them. By bleelblep, ported to Valenced by Satou
 • **Shop Browser** `1.13.1`: the Shop like on desktop, with Browse, sorting and filters
 • **Smaller Media** `1.2.2`: make images, GIFs and videos in chat 30-50% smaller, still full size when tapped

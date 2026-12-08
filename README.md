@@ -171,6 +171,18 @@ the grid is the only way uploads are drawn (switching it off makes them disappea
 plugin leaves the grid on and scales the width it fills, the row's `constrainedWidth`.
 
 
+### Reply in DM (`dev.ketsuyumi.reply-in-dm`)
+
+Reply privately to a message from a server, thread or group chat. Long-press the message and choose **Reply in DM**
+(right under Reply): the author's DM opens, made if you've never talked, with a quote of their message and a link back
+to it already in the message box. Type your reply under it and send; nothing is sent before you do.
+
+Discord doesn't allow a real reply to a message in another channel, so the quote and the link stand in for it (the
+link shows as a tappable *#channel › message* chip for anyone who can see the channel). Anything you had already typed
+in that DM stays, after the quote. In settings: quote and link, quote only or link only; how much of the message to
+quote; and whether the row shows in group chats too. If Discord won't let the box be filled, the text is copied to
+paste instead.
+
 ### Sticker GIFs (`dev.ketsuyumi.sticker-gifs`)
 
 GIFs you pick in the GIF picker are sent at sticker size, for everyone: not just on your phone, like display-only
