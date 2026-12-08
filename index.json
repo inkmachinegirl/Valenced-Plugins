@@ -2525,6 +2525,30 @@
         }
       }
     },
+    "dev.ketsuyumi.reply-in-dm": {
+      "name": "Reply in DM",
+      "description": "Reply privately to a message from a server or group chat: long-press it and choose Reply in DM. Their DM opens with a quote of the message and a link back to it in the box; type your reply under it.",
+      "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+      "icon": "ArrowAngleLeftUpIcon",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.reply-in-dm@1.0.0.zip",
+          "sha256": "76c279bd92f29f9bced45daf858489c7ccea12bbd6286ac278ce97c50f405671",
+          "size": 3738,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
     "dev.ketsuyumi.search-ignored": {
       "name": "Search Ignored",
       "description": "Discord's search finds people you ignored or blocked: they show in the \"from:\" suggestions and their messages in the results. Only while search is open: your chats keep hiding them.",
