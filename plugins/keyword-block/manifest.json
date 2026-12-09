@@ -1,0 +1,20 @@
+{
+	"format": 1,
+	"id": "dev.ketsuyumi.keyword-block",
+	"name": "Keyword Block",
+	"description": "Pick keywords; when someone's message, role name or About me has one, you're asked whether to block them, ignore them (hide without blocking) or leave them be. Whole words, ignoring case, accents and fancy letters; * wildcards and /regex/ work too. Nobody is blocked without your tap.",
+	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+	"icon": "DenyIcon",
+	"version": "1.0.0",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}

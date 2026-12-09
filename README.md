@@ -73,6 +73,17 @@ code path the app uses when you block from a profile. If a Discord update moves 
 Discord's built-in HTTP client and sends `PUT /users/@me/relationships/{id}` with `{ "type": 2 }`. The plugin never
 reads your token: Discord's HTTP client adds authentication itself.
 
+### Keyword Block (`dev.ketsuyumi.keyword-block`)
+
+Pick keywords; when someone's **message**, **role name** or **About me** has one, a prompt shows who, what matched
+and where, with **Block** (a real Discord block), **Ignore** (Discord's Ignore: hidden without blocking), **Not them**
+(never asked about again) and **Later**. Nobody is blocked without your tap. Several at once wait their turn.
+
+Keywords match whole words, ignoring case, accents and fancy or fullwidth letters (𝐬𝐜𝐚𝐦, ｓｃａｍ); `*` is a wildcard
+(`scam*`), `/…/` a regular expression, and a switch lets them match inside words too. A test box in settings shows what
+a message would match. It looks at the chat on screen and your DMs, or everywhere; friends (and optionally bots) are
+skipped. Recent matches stay listed in settings with Block and Ignore buttons.
+
 ### Ignore Apps (`dev.ketsuyumi.ignore-apps`)
 
 Hide messages from apps and bots, such as MEE6, whose profiles have no Block or Ignore option.
