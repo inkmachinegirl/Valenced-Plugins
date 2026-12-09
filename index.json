@@ -1728,6 +1728,30 @@
         }
       }
     },
+    "dev.ketsuyumi.keyword-block": {
+      "name": "Keyword Block",
+      "description": "Pick keywords; when someone's message, role name or About me has one, you're asked whether to block them, ignore them (hide without blocking) or leave them be. Whole words, ignoring case, accents and fancy letters; * wildcards and /regex/ work too. Nobody is blocked without your tap.",
+      "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+      "icon": "DenyIcon",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.keyword-block@1.0.0.zip",
+          "sha256": "bbd5d10fe4f1a0f96be7a3e20fe8638480068e820b95fd244e4341de0b166779",
+          "size": 6186,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
     "dev.ketsuyumi.last-active": {
       "name": "Jump to Last Active",
       "description": "Long-press a message to jump to that person's last message here or anywhere in the server, or to your own last message here. It finds the message with Discord's search and jumps to it, highlighted.",
