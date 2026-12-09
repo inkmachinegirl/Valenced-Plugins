@@ -509,6 +509,30 @@
         }
       }
     },
+    "dev.ketsuyumi.chat-shortcuts": {
+      "name": "Chat Shortcuts",
+      "description": "Chats and servers you pick as little round shortcuts above the You bar while you're not in a chat. Tap to open, hold to move or remove, the arrow hides them; they scroll when you have more than a few. Hold a DM, channel or server and choose Add to shortcuts.",
+      "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+      "icon": "PinIcon",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.chat-shortcuts@1.0.0.zip",
+          "sha256": "8bf76a77c87aad2090a8f40cd2eb12ad2646b171e2cac53259523a400e06bd9f",
+          "size": 7278,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
     "dev.ketsuyumi.chat-status": {
       "name": "Chat Status",
       "description": "Shows each person's status (online, idle, do not disturb, streaming, on their phone) on their avatar in chat, at the bottom-right like the rest of Discord. Avatar decorations stay: the status is drawn on top of them.",
