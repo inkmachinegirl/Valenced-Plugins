@@ -509,6 +509,30 @@
         }
       }
     },
+    "dev.ketsuyumi.chat-status": {
+      "name": "Chat Status",
+      "description": "Shows each person's status (online, idle, do not disturb, streaming, on their phone) on their avatar in chat, at the bottom-right like the rest of Discord. Avatar decorations stay: the status is drawn on top of them.",
+      "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+      "icon": "CircleIcon",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.chat-status@1.0.0.zip",
+          "sha256": "e3711415943b53e4ceb29cee7ce210d79d94932cf20d0d4408c698facd753117",
+          "size": 10624,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
     "dev.ketsuyumi.close-dms": {
       "name": "DM Cleanup",
       "description": "A smaller Add Friends button and a select button next to + on the Messages tab: tick DMs and close them all at once (they leave your list; the messages stay).",
@@ -2531,13 +2555,26 @@
       "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
       "icon": "ArrowAngleLeftUpIcon",
       "channels": {
-        "latest": "1.0.0"
+        "latest": "1.0.1"
       },
       "versions": {
         "1.0.0": {
           "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.reply-in-dm@1.0.0.zip",
           "sha256": "76c279bd92f29f9bced45daf858489c7ccea12bbd6286ac278ce97c50f405671",
           "size": 3738,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.0.1": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.reply-in-dm@1.0.1.zip",
+          "sha256": "13cb4481d1fa6f5400ce545460487a9fd4bc7c95bbd7c95721bb9eea127a942c",
+          "size": 3741,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
