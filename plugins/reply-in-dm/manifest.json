@@ -5,7 +5,7 @@
 	"description": "Reply privately to a message from a server or group chat: long-press it and choose Reply in DM. Their DM opens with a quote of the message and a link back to it in the box; type your reply under it.",
 	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
 	"icon": "ArrowAngleLeftUpIcon",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"

@@ -50,7 +50,11 @@ const CHANNEL_GROUP_DM = 3
 let storage:
 	| { get(): Settings; use(): Settings; set(v: Settings, save?: boolean): void }
 	| undefined
-const settings = (): Settings => ({ ...DEFAULTS, ...(storage?.get?.() ?? {}) })
+// `cache` is the stored value now (`get()` is a Promise).
+const settings = (): Settings => ({
+	...DEFAULTS,
+	...((storage as any)?.cache ?? {}),
+})
 
 const S = () => Stores as any
 const toast = (text: string) =>

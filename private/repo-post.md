@@ -10,6 +10,7 @@ Add this in Settings > Plugins > Advanced > Repository URL:
 • **Better Blocked** `1.0.1`: the Blocked page with a search bar, newest blocked first (or oldest / A–Z), jump to top / bottom buttons, tap a picture for their profile
 • **Better DMs** `1.4.0`: colours, labels, emoji and pins for DMs, tabs (with a Groups tab), unread and mutual-server hints, a name banner, a send check for careful chats and private nicknames
 • **Better Ignored** `1.0.2`: the Ignored page with a search bar, newest ignored first (or oldest / A–Z), jump to top / bottom buttons, tap a picture for their profile
+• **Chat Status** `1.0.0`: everyone's status (online, idle, do not disturb, streaming, on their phone) on their avatar in chat, drawn on top of avatar decorations so they stay
 • **Search Ignored** `1.2.0`: Discord's search finds people you ignored or blocked: in the "from:" suggestions and their messages in the results (your chats keep hiding them)
 • **Block by ID** `1.8.0`: block anyone by pasting their user ID, even with no shared server or DM, or find them by name, including friends who unfriended you, and everyone I Remember You saved; the list shows everyone you've blocked, in Discord too; tap a picture to open their profile
 • **Bulk Mute** `1.0.0`: select channels and mute or unmute them all at once
@@ -45,7 +46,7 @@ Add this in Settings > Plugins > Advanced > Repository URL:
 • **Quick Access** `1.4.4`: reload, Friends, Plugins and Performance Monitor buttons on the YouBar, each with its own switch
 • **Quick Folders** `1.2.0`: long-press a server to move it to a folder, no dragging
 • **Remove Activity** `1.0.0`: remove games, songs and shows from your profile's Recent activity, like Clear Game History on PC
-• **Reply in DM** `1.0.0`: long-press a message in a server or group chat and choose Reply in DM: their DM opens with the message quoted and linked in the box, so you only type your reply
+• **Reply in DM** `1.0.1`: long-press a message in a server or group chat and choose Reply in DM: their DM opens with the message quoted and linked in the box, so you only type your reply
 • **Sekai Stickers** `1.0.0`: make Project Sekai stickers from a Sekai tab in the emoji/GIF/sticker picker (character, text, size, tilt and curve), then send or save them. By bleelblep, ported to Valenced by Satou
 • **Shop Browser** `1.13.1`: the Shop like on desktop, with Browse, sorting and filters
 • **Smaller Media** `1.2.2`: make images, GIFs and videos in chat 30-50% smaller, still full size when tapped

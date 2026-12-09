@@ -1,0 +1,20 @@
+{
+	"format": 1,
+	"id": "dev.ketsuyumi.chat-status",
+	"name": "Chat Status",
+	"description": "Shows each person's status (online, idle, do not disturb, streaming, on their phone) on their avatar in chat, at the bottom-right like the rest of Discord. Avatar decorations stay: the status is drawn on top of them.",
+	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+	"icon": "CircleIcon",
+	"version": "1.0.0",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}

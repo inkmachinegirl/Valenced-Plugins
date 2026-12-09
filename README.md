@@ -171,6 +171,20 @@ the grid is the only way uploads are drawn (switching it off makes them disappea
 plugin leaves the grid on and scales the width it fills, the row's `constrainedWidth`.
 
 
+### Chat Status (`dev.ketsuyumi.chat-status`)
+
+Each person's status on their avatar in chat, at the bottom-right like the rest of Discord: online, idle, do not
+disturb, streaming (purple) and on their phone, optionally offline too. People with an avatar decoration keep it: the
+status is drawn on top of the decoration, not instead of it.
+
+Chat rows are drawn natively and have no place for a status, but they do draw one image over the avatar, the
+decoration. So the status goes into that image: a small picture of the status for people without a decoration, and
+for people with one, its still image (what chat shows anyway) with the status drawn on, made on the phone once and
+kept. A ring in the chat's background colour sits around it, like Discord's cut-out (from your theme, or pick black,
+dark, light or none). When someone in the open chat changes status, the chat redraws. Discord only knows the status of
+your friends and of server members it's been told about, so for people posting in the open server it asks, like the
+member list does.
+
 ### Reply in DM (`dev.ketsuyumi.reply-in-dm`)
 
 Reply privately to a message from a server, thread or group chat. Long-press the message and choose **Reply in DM**
