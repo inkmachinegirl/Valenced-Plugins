@@ -1,0 +1,20 @@
+{
+	"format": 1,
+	"id": "dev.ketsuyumi.chat-shortcuts",
+	"name": "Chat Shortcuts",
+	"description": "Chats and servers you pick as little round shortcuts above the You bar while you're not in a chat. Tap to open, hold to move or remove, the arrow hides them; they scroll when you have more than a few. Hold a DM, channel or server and choose Add to shortcuts.",
+	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+	"icon": "PinIcon",
+	"version": "1.0.0",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}

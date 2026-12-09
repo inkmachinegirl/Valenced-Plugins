@@ -171,6 +171,17 @@ the grid is the only way uploads are drawn (switching it off makes them disappea
 plugin leaves the grid on and scales the width it fills, the row's `constrainedWidth`.
 
 
+### Chat Shortcuts (`dev.ketsuyumi.chat-shortcuts`)
+
+Chats and servers you pick, as little round shortcuts floating above the You bar while you're not in a chat (they hide
+as soon as a chat or settings opens over the main screen). Tap one to open it; hold it to move it up or down or remove
+it; the arrow under them puts them away and brings them back. Past 4 (or 3, 5, 6) they scroll.
+
+Add one by holding a DM, group DM, channel or thread (**Add to shortcuts** at the top of its menu) or a server (in its
+menu), or from the search in the plugin's settings. Each shows the person's picture or the server's icon (a # marks a
+channel), with the unread mention count. In settings: a column above the arrow or a row beside it, right or left side,
+and three sizes.
+
 ### Chat Status (`dev.ketsuyumi.chat-status`)
 
 Each person's status on their avatar in chat, at the bottom-right like the rest of Discord: online, idle, do not
