@@ -333,6 +333,18 @@ Auto-watch, auto-focus and clean view are also in the call's menu, under Only Sh
 own (as il1ll's Stream Button uses them); the call tiles are the components bleelblep documented for Pronouns. The
 call's control bar has no known module, so it's looked for at run time; the settings page shows what was found.
 
+### Reply Ideas (`dev.ketsuyumi.reply-ideas`)
+
+A speech bubble by the emoji button (next to Meow Picker's cat, if you have it). It reads the message you're answering
+(the one you pressed Reply on, or the other person's latest messages since you last spoke), guesses its mood and offers
+replies in the tone you pick. Tap one to add it to your message, hold one to send it.
+
+Moods: greeting, bye/goodnight, how are you, what you doing, question, thanks, apology, sad, good news, excited,
+annoyed, stressed, tired, bored, affection, compliment, joke, plans/invite, sick, shared a link or picture, agreeing.
+The ones it finds are highlighted; tap another if it guessed wrong. Tones: friendly, supportive, funny, chill, neutral,
+cold, distant, bored, needy, hyped, sarcastic, polite, flirty, dramatic and cat (it opens on the last one you used; hide
+the ones you don't want in settings). Everything is worked out on the phone: no AI, nothing is sent anywhere.
+
 ### Meow Picker (`dev.ketsuyumi.meow-picker`)
 
 A cat button by the emoji button in the chat bar opens a picker like the emoji one, with 599 meows in 13 tabs:

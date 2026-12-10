@@ -1,0 +1,21 @@
+{
+	"format": 1,
+	"id": "dev.ketsuyumi.reply-ideas",
+	"name": "Reply Ideas",
+	"description": "A speech bubble by the emoji button. It reads the message you're answering, guesses its mood (sad, excited, annoyed, a question, thanks, an invite…) and offers replies in the tone you pick: friendly, supportive, funny, chill, neutral, cold, distant, bored, needy, hyped, sarcastic, polite, flirty, dramatic or cat. Tap adds, hold sends. Offline: nothing leaves your phone.",
+	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+	"contributors": ["bleelblep (chat box handle, GPL-3.0)"],
+	"icon": "ChatIcon",
+	"version": "1.0.0",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}

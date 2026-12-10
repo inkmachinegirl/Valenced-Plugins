@@ -12,6 +12,7 @@ Add this in Settings > Plugins > Advanced > Repository URL:
 • **Better Ignored** `1.0.2`: the Ignored page with a search bar, newest ignored first (or oldest / A–Z), jump to top / bottom buttons, tap a picture for their profile
 • **Chat Shortcuts** `1.0.0`: chats and servers you pick as little round shortcuts above the You bar when you're not in a chat; tap to open, hold to move or remove, an arrow hides them, and they scroll past 4
 • **Chat Status** `1.0.0`: everyone's status (online, idle, do not disturb, streaming, on their phone) on their avatar in chat, drawn on top of avatar decorations so they stay
+• **Reply Ideas** `1.0.0`: a button by the emoji button that reads the message you're answering, guesses its mood and offers replies in 15 tones (friendly, supportive, funny, chill, cold, distant, needy, sarcastic, cat…); tap adds, hold sends, all offline
 • **Search Ignored** `1.2.0`: Discord's search finds people you ignored or blocked: in the "from:" suggestions and their messages in the results (your chats keep hiding them)
 • **Block by ID** `1.8.0`: block anyone by pasting their user ID, even with no shared server or DM, or find them by name, including friends who unfriended you, and everyone I Remember You saved; the list shows everyone you've blocked, in Discord too; tap a picture to open their profile
 • **Bulk Mute** `1.0.0`: select channels and mute or unmute them all at once
