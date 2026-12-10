@@ -2597,6 +2597,33 @@
         }
       }
     },
+    "dev.ketsuyumi.reply-ideas": {
+      "name": "Reply Ideas",
+      "description": "A speech bubble by the emoji button. It reads the message you're answering, guesses its mood (sad, excited, annoyed, a question, thanks, an invite…) and offers replies in the tone you pick: friendly, supportive, funny, chill, neutral, cold, distant, bored, needy, hyped, sarcastic, polite, flirty, dramatic or cat. Tap adds, hold sends. Offline: nothing leaves your phone.",
+      "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+      "contributors": [
+        "bleelblep (chat box handle, GPL-3.0)"
+      ],
+      "icon": "ChatIcon",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.reply-ideas@1.0.0.zip",
+          "sha256": "de2423520bea79b5e16dc2491528a63bbf70fc69ab5c13e37bcdb37dd4d0bdfe",
+          "size": 15632,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
     "dev.ketsuyumi.reply-in-dm": {
       "name": "Reply in DM",
       "description": "Reply privately to a message from a server or group chat: long-press it and choose Reply in DM. Their DM opens with a quote of the message and a link back to it in the box; type your reply under it.",
