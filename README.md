@@ -215,7 +215,8 @@ to it already in the message box. Type your reply under it and send; nothing is 
 
 Discord doesn't allow a real reply to a message in another channel, so the quote and the link stand in for it (the
 link shows as a tappable *#channel › message* chip for anyone who can see the channel). Anything you had already typed
-in that DM stays, after the quote. In settings: quote and link, quote only or link only; how much of the message to
+in that DM stays, after the quote. A GIF, picture or video is quoted as *🖼️ GIF* (or its name) with the
+media itself on the line under the quote, so it shows in the DM; a long link is never cut in half. In settings: quote and link, quote only or link only; how much of the message to
 quote; and whether the row shows in group chats too. If Discord won't let the box be filled, the text is copied to
 paste instead.
 

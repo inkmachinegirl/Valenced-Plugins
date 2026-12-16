@@ -95,9 +95,95 @@ function describe(message: any): string {
 	return '[message]'
 }
 
+const LONE_URL = /^<?(https?:\/\/\S+?)>?$/
+
+const MEDIA_HOSTS =
+	/^https?:\/\/((cdn|media)\.discordapp\.(com|net)|(media\d*\.)?(tenor|giphy)\.com|i\.imgur\.com)\//i
+
+function kindOf(url: string, type = ''): string {
+	const path = url.split(/[?#]/)[0].toLowerCase()
+	if (
+		/tenor\.com|giphy\.com/.test(url) ||
+		/\.gif$/.test(path) ||
+		/gif/.test(type)
+	)
+		return 'GIF'
+	if (/^video\//.test(type) || /\.(mp4|webm|mov|m4v)$/.test(path))
+		return 'video'
+	if (/^image\//.test(type) || /\.(png|jpe?g|webp|avif)$/.test(path))
+		return 'picture'
+	if (/^audio\//.test(type) || /\.(mp3|ogg|wav|m4a|flac)$/.test(path))
+		return 'audio'
+	return ''
+}
+
+const ICON: Record<string, string> = {
+	GIF: '🖼️',
+	picture: '🖼️',
+	video: '🎞️',
+	audio: '🎤',
+}
+
+/**
+ * A message that is only a GIF, picture, video or file: what to call it in the quote, and its link
+ * to put under the quote, where Discord shows it (a link inside a `>` quote shows as a bare chip).
+ * A GIF from the GIF picker is sent as a bare cdn.discordapp.com link; the copy Discord keeps in
+ * the message's embed is re-signed when it expires, so that one is preferred.
+ */
+export function mediaOf(
+	message: any,
+): { kind: string; label: string; url: string } | undefined {
+	const content = String(message?.content ?? '').trim()
+	const lone = LONE_URL.exec(content)?.[1]
+	if (lone) {
+		const kind = kindOf(lone)
+		if (!kind && !MEDIA_HOSTS.test(lone)) return undefined
+		const embed = (message?.embeds ?? [])[0]
+		const fresh = [embed?.video, embed?.image, embed?.thumbnail]
+			.map(x => x?.url)
+			.find(
+				(u: unknown): u is string =>
+					typeof u === 'string' &&
+					/^https?:\/\/(cdn|media)\.discordapp\.(com|net)\//.test(u),
+			)
+		// Tenor/Giphy pages embed as a playing GIF themselves; a Discord CDN link, use the fresh one.
+		const url =
+			/(cdn|media)\.discordapp\.(com|net)\//.test(lone) && fresh ? fresh : lone
+		return { kind, label: kind || 'file', url }
+	}
+	if (content) return undefined
+	const files: any[] = message?.attachments ?? []
+	const f = files[0]
+	const url = f?.url ?? f?.proxy_url ?? f?.proxyURL
+	if (typeof url !== 'string') return undefined
+	const kind = kindOf(url, f?.content_type ?? f?.contentType ?? '')
+	const name = kind === 'GIF' || !f?.filename ? kind || 'file' : f.filename
+	return {
+		kind,
+		label: `${name}${files.length > 1 ? ` (+${files.length - 1})` : ''}`,
+		url,
+	}
+}
+
+/** [text] cut to [n] characters, without splitting an emoji, a <@mention> or a link. */
+function cutAt(text: string, n: number): string {
+	const chars = Array.from(text)
+	let out = chars
+		.slice(0, n)
+		.join('')
+		.replace(/<[^>]*$/, '')
+	// A link cut in half is a broken link: leave it out whole.
+	if (chars.length > n && /\S/.test(chars[n] ?? ''))
+		out = out.replace(/https?:\/\/\S*$/, '')
+	return out
+}
+
 export function quoteOf(message: any, length: Length): string {
 	const { chars, lines } = LIMITS[length]
-	let text = String(message?.content ?? '').trim() || describe(message)
+	const media = mediaOf(message)
+	let text = media
+		? `${ICON[media.kind] ?? '📎'} ${media.label}`
+		: String(message?.content ?? '').trim() || describe(message)
 	let cut = false
 	let parts = text.split('\n')
 	if (parts.length > lines) {
@@ -105,12 +191,8 @@ export function quoteOf(message: any, length: Length): string {
 		cut = true
 	}
 	text = parts.join('\n')
-	if (text.length > chars) {
-		// Don't split an emoji or a <@mention>.
-		text = Array.from(text)
-			.slice(0, chars)
-			.join('')
-			.replace(/<[^>]*$/, '')
+	if (Array.from(text).length > chars) {
+		text = cutAt(text, chars)
 		cut = true
 	}
 	if (cut) text = `${text.trimEnd()}…`
@@ -126,15 +208,14 @@ export function linkOf(message: any, channel: any): string {
 }
 
 export function draftFor(message: any, channel: any, s: Settings): string {
-	const quote = quoteOf(message, s.length)
 	const link = linkOf(message, channel)
-	const body =
-		s.format === 'quote'
-			? quote
-			: s.format === 'link'
-				? link
-				: `${quote}\n${link}`
-	return `${body}\n`
+	if (s.format === 'link') return `${link}\n`
+	// The GIF/picture itself goes under the quote, on its own line, so it shows.
+	const media = mediaOf(message)
+	const quote = media
+		? `${quoteOf(message, s.length)}\n${media.url}`
+		: quoteOf(message, s.length)
+	return `${s.format === 'quote' ? quote : `${quote}\n${link}`}\n`
 }
 
 // ---------------------------------------------------------------------------------------------
