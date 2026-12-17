@@ -13,3 +13,6 @@ node_modules/
 .DS_Store
 .idea/
 *.iml
+
+# Zips staged to send, already in the gh-pages pool or private/_zips
+out/
