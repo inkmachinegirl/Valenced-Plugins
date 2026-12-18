@@ -3,7 +3,6 @@ import { getAssetIdByName } from '@valenced/assets'
 import { ActionSheetActionCreators } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
 import { readFile } from '@valenced/modules/native/fs'
-import { before } from '@valenced/patcher'
 import {
 	getInternalPluginMeta,
 	isPluginEnabled,
@@ -20,6 +19,7 @@ import { ReactJSXRuntime } from '@valenced/react'
 import { beforeJSX } from '@valenced/react/jsx-runtime'
 import { useState } from 'react'
 import { ScrollView, View } from 'react-native'
+import { softBefore as before } from './patch'
 
 /**
  * More ways to sort and filter Settings > Plugins, by how much each plugin costs.
