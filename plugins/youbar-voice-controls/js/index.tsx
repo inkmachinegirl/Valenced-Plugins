@@ -1,46 +1,25 @@
-import { Design } from '@valenced/discord/design'
-import { Component, cloneElement, createElement, isValidElement } from 'react'
-import { View } from 'react-native'
 import { findModule } from './find'
-import { softAfter as after } from './patch'
+import { softInstead as instead } from './patch'
 
 /**
- * YouBar Voice Controls (experimental).
+ * Hide In-Call Bar.
  *
- * Discord's bottom "YouBar" (your account row) and the "Voice Panel Dock" (the mic / soundboard /
- * hang-up bar) are two separate rows while you're in a call, which eats vertical space. This grafts
- * the dock's control buttons onto the YouBar so the controls live in your bar.
+ * While you're in a voice call, Discord stacks two bars at the bottom: the account "YouBar" (your
+ * avatar + "In a call" + the bell) on top, and the Voice Panel Dock (mic / soundboard / hang-up)
+ * below. This hides the top YouBar during a call, so only the control dock is left — no wasted row.
  *
- * v1 keeps the real dock visible as a safety net — if the grafted buttons don't render on a given
- * build, you still have the dock to control the call. Everything here is wrapped so a failure can
- * only make the extra buttons not appear; it can never crash the always-present YouBar.
+ * It only hides the bar while you're connected to a call; the rest of the time your normal account
+ * bar is untouched. Everything is guarded so it can never crash the always-present YouBar.
  */
 
 const YOUBAR = 'modules/main_tabs_v2/native/you_bar/YouBar.tsx'
 const CONNECTED_HOOK =
 	'modules/voice_panel/native/hooks/useIsConnectedToVoiceChannel.tsx'
-const BUTTONS: Array<[name: string, path: string]> = [
-	[
-		'mic',
-		'modules/voice_panel/native/controls/buttons/VoicePanelMicButton.tsx',
-	],
-	[
-		'soundboard',
-		'modules/voice_panel/native/controls/buttons/VoicePanelSoundboardButton.tsx',
-	],
-	[
-		'disconnect',
-		'modules/voice_panel/native/controls/buttons/VoicePanelDisconnectCancelButton.tsx',
-	],
-]
 
-/** Component refs, filled in as Discord loads the modules. */
-const parts: {
-	useConnected?: () => boolean
-	buttons: Record<string, any>
-} = { buttons: {} }
+/** Filled in once Discord loads the "am I in a call" hook. */
+let useConnected: (() => boolean) | undefined
 
-/** Memo/forwardRef/plain export → [host, key] so we can patch the right callable. */
+/** Memo/forwardRef/plain export → [host, key] so we patch the right callable. */
 function hostOf(mod: any, key = 'default'): [any, string] | undefined {
 	const v = mod?.[key]
 	if (typeof v === 'function') return [mod, key]
@@ -52,108 +31,52 @@ function hostOf(mod: any, key = 'default'): [any, string] | undefined {
 	return undefined
 }
 
-/** Pick the component out of a module however it's exported. */
+/** Pick the callable/component out of a module however it's exported. */
 function componentOf(mod: any): any {
-	if (typeof mod?.default === 'function' || typeof mod?.default === 'object')
-		return mod.default
+	if (typeof mod?.default === 'function') return mod.default
 	if (typeof mod === 'function') return mod
 	return undefined
 }
 
-/** Append `child` as the last child of `out` (inline, same row), if `out` is an element. */
-function addChild(out: any, child: any): any {
-	if (!isValidElement(out)) return out
-	const kids = (out as any).props?.children
-	const list = kids == null ? [] : Array.isArray(kids) ? kids : [kids]
-	return cloneElement(out as any, undefined, ...list, child)
-}
-
-/** Keeps one failing button from taking down the YouBar. */
-class Guard extends Component<{ children?: any }, { dead: boolean }> {
-	state = { dead: false }
-	static getDerivedStateFromError() {
-		return { dead: true }
-	}
-	componentDidCatch() {}
-	render() {
-		return this.state.dead ? null : (this.props.children ?? null)
-	}
-}
-
-function VoiceControls() {
-	let connected = true
+/** True only when we're confident a call is active; any doubt → false (don't hide). */
+function inCall(): boolean {
 	try {
-		connected = parts.useConnected ? !!parts.useConnected() : true
+		return useConnected ? !!useConnected() : false
 	} catch {
-		connected = false
+		return false
 	}
-	if (!connected) return null
-
-	const kids: any[] = []
-	for (const [name] of BUTTONS) {
-		const Btn = parts.buttons[name]
-		if (!Btn) continue
-		kids.push(createElement(Guard, { key: name }, createElement(Btn as any)))
-	}
-	if (!kids.length) return null
-	return createElement(
-		View,
-		{
-			key: 'ybvc-row',
-			style: {
-				flexDirection: 'row',
-				alignItems: 'center',
-				gap: 8,
-				marginLeft: 8,
-			},
-		},
-		...kids,
-	)
 }
 
 export default plugin({
 	start({ cleanup }) {
-		// Load the button components and the "is connected" hook. These just fill refs; the hook
-		// must be resolved before we patch the YouBar, so its presence is stable across renders.
-		for (const [name, path] of BUTTONS)
-			cleanup(
-				findModule(path, [], (mod: any) => {
-					const c = componentOf(mod)
-					if (c) parts.buttons[name] = c
-				}),
-			)
-
+		// Resolve the "in a call" hook first; the YouBar patch below calls it every render, so it
+		// must be present before the patch is installed (stable hook order).
 		cleanup(
 			findModule(CONNECTED_HOOK, [], (mod: any) => {
 				const hook = componentOf(mod)
 				if (typeof hook !== 'function') return
-				parts.useConnected = hook as () => boolean
+				useConnected = hook as () => boolean
 
-				// Only now patch the YouBar, so VoiceControls can always call the hook.
 				cleanup(
 					findModule(YOUBAR, ['YouBar'], (ybMod: any) => {
 						const host = hostOf(ybMod)
 						if (!host) return
 						const [obj, key] = host
 						cleanup(
-							after(obj as any, key, (rendered: any) => {
-								try {
-									const row = createElement(VoiceControls, {
-										key: 'ybvc',
-									})
-									const merged = addChild(rendered, row)
-									if (merged !== rendered) return merged
-									// Couldn't inject inline — fall back to a sibling after the bar.
-									return createElement(
-										(Design as any).Stack ?? View,
-										{ key: 'ybvc-wrap' },
-										rendered,
-										row,
-									)
-								} catch {
-									return rendered
-								}
-							}),
+							instead(
+								obj as any,
+								key,
+								function (this: unknown, args: any[], orig: any) {
+									// Always call the hook (via inCall) and the original render below, so
+									// the hook order stays stable; then drop the output during a call.
+									let hide = false
+									try {
+										hide = inCall()
+									} catch {}
+									const out = Reflect.apply(orig, this, args)
+									return hide ? null : out
+								},
+							),
 						)
 					}),
 				)

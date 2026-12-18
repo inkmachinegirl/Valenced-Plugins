@@ -1,35 +1,32 @@
-import { after as valencedAfter } from '@valenced/patcher'
+import { instead as valencedInstead } from '@valenced/patcher'
 
-type AfterHook = (result: any) => any
+type Replacement = (this: any, args: any[], orig: (...a: any[]) => any) => any
 
 /**
- * `after`, but it never throws.
+ * `instead`, but it never throws.
  *
  * Newer Valenced builds wrap the patch target in a Proxy (`createProxyTarget`). On some objects —
  * a Flux store, a module whose method is non-configurable — that trips a Proxy invariant
- * ("getOwnPropertyDescriptor trap result is not configurable") and `after` throws, which took the
- * whole plugin down when it happened during `start`.
+ * ("getOwnPropertyDescriptor trap result is not configurable") and `instead` throws, which took
+ * the whole plugin down when it happened during `start`.
  *
- * When Valenced's own patch throws we fall back to a plain method swap that runs the original and
- * passes its result through the hook (a returned value replaces the result, matching `after`).
- * Discord's store instances allow it, so the feature keeps working; if even that is refused we give
- * up quietly instead of crashing.
+ * When Valenced's own patch throws we fall back to a plain method swap. Discord's action objects
+ * and store instances allow it, so the feature keeps working; if even that is refused (a truly
+ * read-only property) we give up quietly instead of crashing.
  */
-export function softAfter(obj: any, key: string, hook: AfterHook): () => void {
+export function softInstead(
+	obj: any,
+	key: string,
+	replacement: Replacement,
+): () => void {
 	if (!obj || typeof obj[key] !== 'function') return () => {}
 	try {
-		return valencedAfter(obj, key, hook as never)
+		return valencedInstead(obj, key, replacement as never)
 	} catch {}
 	try {
 		const orig = obj[key] as (...a: any[]) => any
 		const patched = function (this: any, ...args: any[]) {
-			const result = orig.apply(this, args)
-			try {
-				const replaced = hook(result)
-				return replaced === undefined ? result : replaced
-			} catch {
-				return result
-			}
+			return replacement.call(this, args, orig)
 		}
 		try {
 			Object.defineProperty(patched, 'name', {

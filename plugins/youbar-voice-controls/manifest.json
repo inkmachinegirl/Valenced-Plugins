@@ -1,11 +1,11 @@
 {
 	"format": 1,
 	"id": "dev.ketsuyumi.youbar-voice-controls",
-	"name": "YouBar Voice Controls",
-	"description": "Puts the voice-call buttons (mic, soundboard, hang up) onto the YouBar while you're in a call, so the controls live in your bar instead of a second row below it.",
+	"name": "Hide In-Call Bar",
+	"description": "While you're in a voice call, hides the top account bar (your avatar + \"In a call\" + bell) so only the call-controls dock is left \u2014 no stacked second row eating space.",
 	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
-	"icon": "MicrophoneIcon",
-	"version": "0.1.0",
+	"icon": "EyeSlashIcon",
+	"version": "0.2.0",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
