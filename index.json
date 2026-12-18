@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "name": "Valenced Plugins by Satou",
-  "description": "Plugins for Valenced.",
+  "name": "Plugin Repository",
+  "description": "",
   "plugins": {
     "dev.ketsuyumi.activity-per-server": {
       "name": "Activity Per Server",
@@ -2295,7 +2295,7 @@
       "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
       "icon": "FiltersHorizontalIcon",
       "channels": {
-        "latest": "1.2.3"
+        "latest": "1.2.4"
       },
       "versions": {
         "1.0.0": {
@@ -2367,6 +2367,19 @@
           "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.plugin-sort@1.2.3.zip",
           "sha256": "73b3937ccf7858ccf23cc354ccf60ff4da36f7e183986a2f7cb19ade9d4c5a99",
           "size": 6242,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.2.4": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.plugin-sort@1.2.4.zip",
+          "sha256": "1fd146c4a07fed2fcfedf9958157884c82582cf227aff270eaa93ff672975fce",
+          "size": 6324,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
