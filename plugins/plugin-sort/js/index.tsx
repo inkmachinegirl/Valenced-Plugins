@@ -629,6 +629,21 @@ function SettingsPage() {
 export default plugin<{ jsonStorage: Saved }>({
 	jsonStorage: { load: true, default: EMPTY },
 	start({ cleanup, jsonStorage }) {
+		// This plugin relies on Valenced's hidden plugins API (pList, pEmitter, internal metadata).
+		// On builds that don't expose it, referencing those throws ("'plugins' of undefined"), which
+		// would crash start(). Check once up front and bail quietly if it isn't there.
+		let hiddenOk = false
+		try {
+			hiddenOk = typeof (pList as any)?.values === 'function'
+		} catch {}
+		if (!hiddenOk) {
+			try {
+				console.warn(
+					'[plugin-sort] Valenced hidden plugins API unavailable on this build; plugin-sort is inactive.',
+				)
+			} catch {}
+			return
+		}
 		active = true
 		storage = jsonStorage
 		const loaded = (jsonStorage as any)?.cache ?? {}
