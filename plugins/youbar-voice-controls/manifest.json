@@ -1,11 +1,11 @@
 {
 	"format": 1,
 	"id": "dev.ketsuyumi.youbar-voice-controls",
-	"name": "Hide In-Call Bar",
-	"description": "While you're in a voice call, hides the top account bar (your avatar + \"In a call\" + bell) so only the call-controls dock is left \u2014 no stacked second row eating space.",
+	"name": "YouBar Controls",
+	"description": "Desktop-style You Bar buttons (mute, deafen, settings, DMs, favorites), plus an option to hide the whole bar during a voice call so only the call dock is left. Merges & fixes Desktop Bar (coder.gg) and YouBar+ (Purple_Eye), both GPL-3.0.",
 	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
-	"icon": "EyeSlashIcon",
-	"version": "0.2.0",
+	"icon": "SettingsIcon",
+	"version": "0.3.0",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
