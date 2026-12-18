@@ -3,10 +3,10 @@ import { Design } from '@valenced/discord/design'
 import { Stores } from '@valenced/discord/flux'
 import { getModules } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
-import { instead } from '@valenced/patcher'
 import { useEffect, useState } from 'react'
 import { ScrollView } from 'react-native'
 import { findModule } from './find'
+import { softInstead as instead } from './patch'
 
 /**
  * Search Ignored: Discord's search finds people you ignored or blocked (the "from:" suggestions)
