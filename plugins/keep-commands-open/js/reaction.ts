@@ -1,6 +1,6 @@
 import { Dispatcher } from '@valenced/discord/common/flux'
-import { instead } from '@valenced/patcher'
 import { findModule } from './find'
+import { softInstead as instead } from './patch'
 
 /**
  * Keeps the reaction picker open after you pick a reaction, so you can add several in a row.

@@ -1,5 +1,5 @@
 import { Stores } from '@valenced/discord/flux'
-import { after } from '@valenced/patcher'
+import { softAfter as after } from './patch'
 
 type Guild = Record<string, any> & { banner?: string | null }
 

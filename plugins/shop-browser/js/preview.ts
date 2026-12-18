@@ -7,7 +7,7 @@ import { RootNavigationRef } from '@valenced/discord/modules/main_tabs_v2'
 import * as discordFinders from '@valenced/discord/utils/modules/finders'
 import { lookupModule, lookupModules } from '@valenced/modules/finders'
 import { withDependencies, withProps } from '@valenced/modules/finders/filters'
-import { instead } from '@valenced/patcher'
+import { softInstead as instead } from './patch'
 
 /**
  * Opening Discord's own item sheet (your profile with the item, Redeem / Buy) for an item picked

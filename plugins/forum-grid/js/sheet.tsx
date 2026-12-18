@@ -1,9 +1,9 @@
 import { ActionSheetActionCreators } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
 import { Stores } from '@valenced/discord/flux'
-import { instead } from '@valenced/patcher'
 import { lookupGeneratedIconComponent } from '@valenced/utils/discord'
 import { findModule } from './find'
+import { softInstead as instead } from './patch'
 
 /**
  * "Open as grid" at the top of a forum channel's long-press menu.

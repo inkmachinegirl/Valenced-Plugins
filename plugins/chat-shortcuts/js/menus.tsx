@@ -4,9 +4,9 @@ import {
 } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
 import { Stores } from '@valenced/discord/flux'
-import { instead } from '@valenced/patcher'
 import { lookupGeneratedIconComponent } from '@valenced/utils/discord'
 import { findModule } from './find'
+import { softInstead as instead } from './patch'
 import { add, has, remove, shortcutOfChannel } from './shortcuts'
 import type { Shortcut } from './shortcuts'
 

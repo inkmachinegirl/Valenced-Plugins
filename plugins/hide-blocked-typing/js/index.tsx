@@ -1,8 +1,8 @@
 import { Design } from '@valenced/discord/design'
 import { Stores } from '@valenced/discord/flux'
-import { instead } from '@valenced/patcher'
 import { useState } from 'react'
 import { ScrollView } from 'react-native'
+import { softInstead as instead } from './patch'
 import { bumpVersion, filterByGuild, filterUsers } from './typing'
 
 interface Settings {

@@ -5,7 +5,7 @@
 	"description": "Never see people you blocked or ignored as typing: not in the chat, the DM list or other plugins' typing bubbles.",
 	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
 	"icon": "DenyIcon",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
