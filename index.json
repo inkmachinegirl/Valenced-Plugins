@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "name": "Plugin Repository",
-  "description": "",
+  "name": "Valenced Plugins by Satou",
+  "description": "Plugins for Valenced.",
   "plugins": {
     "dev.ketsuyumi.activity-per-server": {
       "name": "Activity Per Server",
