@@ -528,13 +528,26 @@
       "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
       "icon": "PinIcon",
       "channels": {
-        "latest": "1.0.0"
+        "latest": "1.0.1"
       },
       "versions": {
         "1.0.0": {
           "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.chat-shortcuts@1.0.0.zip",
           "sha256": "8bf76a77c87aad2090a8f40cd2eb12ad2646b171e2cac53259523a400e06bd9f",
           "size": 7278,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.0.1": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.chat-shortcuts@1.0.1.zip",
+          "sha256": "5e576d524a6ecc858531b764407c9da6b58f08477ba3bbb2185440781a8530b5",
+          "size": 8137,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
@@ -1092,7 +1105,7 @@
       "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
       "icon": "ForumIcon",
       "channels": {
-        "latest": "1.1.3"
+        "latest": "1.1.4"
       },
       "versions": {
         "1.0.0": {
@@ -1172,6 +1185,19 @@
               "version": "*"
             }
           }
+        },
+        "1.1.4": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.forum-grid@1.1.4.zip",
+          "sha256": "7b48b1833d2a261d523bd40f3197b11a0469c94666b21cf13bca21c0aa9aa4d5",
+          "size": 10558,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
         }
       }
     },
@@ -1242,13 +1268,26 @@
       "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
       "icon": "DenyIcon",
       "channels": {
-        "latest": "1.0.0"
+        "latest": "1.0.1"
       },
       "versions": {
         "1.0.0": {
           "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.hide-blocked-typing@1.0.0.zip",
           "sha256": "24fffaaa3d6b146debdca61a615e9281caa1fece59993c0ce831f4895187bfb2",
           "size": 1507,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.0.1": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.hide-blocked-typing@1.0.1.zip",
+          "sha256": "2e016ddddc190e39bc8557f0430251e828c74de71bcc859c596d3ec323821486",
+          "size": 2163,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
@@ -1403,7 +1442,7 @@
       "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
       "icon": "ImageIcon",
       "channels": {
-        "latest": "1.1.2"
+        "latest": "1.1.3"
       },
       "versions": {
         "1.0.0": {
@@ -1449,6 +1488,19 @@
           "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.hide-server-banners@1.1.2.zip",
           "sha256": "5d59c0499c927be0d170091930047c4e22f816d92ba8b7010eb1533a96653556",
           "size": 1354,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.1.3": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.hide-server-banners@1.1.3.zip",
+          "sha256": "597932a45aca6c607447097bb248e2d12b3aeb93c313acb0b39e72d981419ebf",
+          "size": 1979,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
@@ -1697,7 +1749,7 @@
       ],
       "icon": "StickerIcon",
       "channels": {
-        "latest": "1.2.0"
+        "latest": "1.2.1"
       },
       "versions": {
         "1.0.0": {
@@ -1730,6 +1782,19 @@
           "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.keep-commands-open@1.2.0.zip",
           "sha256": "de8e37ab8064e4418fc065166a308182dba183def2ff7eac3fd4aaf9f90dafa7",
           "size": 4026,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.2.1": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.keep-commands-open@1.2.1.zip",
+          "sha256": "32215b961055b03751ca9561e208428ee081f4961c62ef08ded99339ea8acd78",
+          "size": 4546,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
@@ -2796,7 +2861,7 @@
       "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
       "icon": "ShopIcon",
       "channels": {
-        "latest": "1.13.1"
+        "latest": "1.13.2"
       },
       "versions": {
         "1.0.0": {
@@ -2894,6 +2959,19 @@
           "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.shop-browser@1.13.1.zip",
           "sha256": "d146a71bf604a6e0427892406988fe8c7be151422135bcd164f00c24f4fdfe1b",
           "size": 13682,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.13.2": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.shop-browser@1.13.2.zip",
+          "sha256": "d1525dab61241b6231ef017a6b8d7a8e577a64de36246ae592b34d2485a1ed05",
+          "size": 14603,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
