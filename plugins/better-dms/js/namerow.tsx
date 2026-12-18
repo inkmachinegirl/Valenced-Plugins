@@ -1,8 +1,8 @@
-import { instead } from '@valenced/patcher'
 import { cloneElement, isValidElement } from 'react'
 import { Image, StyleSheet, Text } from 'react-native'
 import { emojiUrl } from './emoji'
 import { findModule } from './find'
+import { softInstead as instead } from './patch'
 import { channel, dmData, on } from './state'
 
 /**

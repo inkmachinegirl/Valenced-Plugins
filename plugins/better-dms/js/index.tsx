@@ -332,6 +332,18 @@ function SettingsPage() {
 	)
 }
 
+/** Runs a patch install without letting one failure take down the rest of the plugin. */
+const guard = (fn: () => () => void): (() => void) => {
+	try {
+		return fn()
+	} catch (e) {
+		try {
+			console.error('[better-dms] patch failed:', e)
+		} catch {}
+		return () => {}
+	}
+}
+
 export default plugin<{ jsonStorage: Settings }>({
 	jsonStorage: { load: true, default: DEFAULTS },
 	start({ cleanup, jsonStorage }) {
@@ -340,19 +352,26 @@ export default plugin<{ jsonStorage: Settings }>({
 			value => jsonStorage.set(value, true),
 		)
 		cleanup(
-			patchLists(),
-			installTabs(),
-			installEmptyText(),
-			installPreview(),
-			installNameEmoji(),
-			installBanner(),
-			installGuard(),
-			installNicknames(),
-			installSheet({ enabled: () => true, open: (c: any) => openEditor(c.id) }),
-			onChange(() => {
-				bump()
-				refreshLists()
-			}),
+			guard(patchLists),
+			guard(installTabs),
+			guard(installEmptyText),
+			guard(installPreview),
+			guard(installNameEmoji),
+			guard(installBanner),
+			guard(installGuard),
+			guard(installNicknames),
+			guard(() =>
+				installSheet({
+					enabled: () => true,
+					open: (c: any) => openEditor(c.id),
+				}),
+			),
+			guard(() =>
+				onChange(() => {
+					bump()
+					refreshLists()
+				}),
+			),
 		)
 		jsonStorage.get().then(() => {
 			bump()

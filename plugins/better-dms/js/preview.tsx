@@ -1,9 +1,9 @@
-import { instead } from '@valenced/patcher'
 import { cloneElement } from 'react'
 import { Image, Text } from 'react-native'
 import { type CustomEmoji, emojiUrl } from './emoji'
 import { findModule } from './find'
 import { nameRow } from './namerow'
+import { softInstead as instead } from './patch'
 import {
 	ago,
 	channel,

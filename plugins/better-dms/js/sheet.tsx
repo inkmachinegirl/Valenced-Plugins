@@ -1,9 +1,9 @@
 import { ActionSheetActionCreators } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
 import { Stores } from '@valenced/discord/flux'
-import { instead } from '@valenced/patcher'
 import { lookupGeneratedIconComponent } from '@valenced/utils/discord'
 import { findModule } from './find'
+import { softInstead as instead } from './patch'
 
 /**
  * "DM options" at the top of a DM's long-press menu (adapted from Forum Grid's sheet row).

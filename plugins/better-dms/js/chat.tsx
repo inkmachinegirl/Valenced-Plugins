@@ -7,11 +7,12 @@ import { Stores } from '@valenced/discord/flux'
 import { Clipboard } from '@valenced/externals/react-native-clipboard'
 import { lookupModule } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
-import { after, instead } from '@valenced/patcher'
+import { after } from '@valenced/patcher'
 import { cloneElement, isValidElement, useEffect, useState } from 'react'
 import { Image, View } from 'react-native'
 import { emojiUrl } from './emoji'
 import { findModule } from './find'
+import { softInstead as instead } from './patch'
 import {
 	channel,
 	dmData,
