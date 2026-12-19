@@ -1088,13 +1088,26 @@
       ],
       "icon": "NitroWheelIcon",
       "channels": {
-        "latest": "1.0.5"
+        "latest": "1.0.6"
       },
       "versions": {
         "1.0.5": {
           "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.fake-nitro@1.0.5.zip",
           "sha256": "82c32b1dd5a9e7315326a8aebb7c6b42396cef6c65655f73696b31039ab0fd32",
           "size": 6088,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.0.6": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.fake-nitro@1.0.6.zip",
+          "sha256": "f85ddfe2bbfeec5d167dff213e658b36fb9fc3cb01295318f253b1eb91e335de",
+          "size": 6195,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
