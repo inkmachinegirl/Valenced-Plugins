@@ -12,7 +12,7 @@
 		"Satou (fork maintainer) (https://github.com/inkmachinegirl \"GitHub\")"
 	],
 	"icon": "NitroWheelIcon",
-	"version": "1.0.3",
+	"version": "1.0.4",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"

@@ -26,7 +26,50 @@ let EmojiUtilsModule!: EmojiUtils
 
 export default function fakeifyExpressions(api: FakeNitroPluginContext) {
 	patchEmojiPicker(api)
+	patchStickerGates(api)
 	patchSendAndEditMessages(api)
+}
+
+/**
+ * Unlock the sticker picker.
+ *
+ * In current Discord mobile the per-sticker padlock is NOT driven by
+ * `sticker.available` anymore (that's what the upstream plugin patched, and
+ * why stickers stayed locked after the Valenced update while emojis worked).
+ * The lock is now computed from:
+ *   - `StickerSendability.isSendableSticker(sticker, user, channel)`  (per sticker)
+ *   - `StickerCategoryUtils.isStickerCategoryNitroLocked(...)`        (per section)
+ * Both live in stable util modules, so we neutralise them at the source.
+ * Sending is still faked separately in `patchSendAndEditMessages`, which uses
+ * the *unpatched* `canActuallyUse` — so this only affects the picker UI.
+ */
+function patchStickerGates({ cleanup }: FakeNitroPluginContext) {
+	cleanup(
+		// modules/stickers/StickerSendability.tsx
+		getModuleWithImportedPath<{
+			isSendableSticker?: (...args: unknown[]) => unknown
+			getStickerSendability?: (...args: unknown[]) => unknown
+			StickerSendability?: { SENDABLE: number }
+		}>('modules/stickers/StickerSendability.tsx', mod => {
+			if (mod.isSendableSticker)
+				cleanup(instead(mod, 'isSendableSticker', () => true))
+			if (mod.getStickerSendability)
+				cleanup(
+					instead(
+						mod,
+						'getStickerSendability',
+						() => mod.StickerSendability?.SENDABLE ?? 0,
+					),
+				)
+		}),
+		// modules/stickers/StickerCategoryUtils.tsx
+		getModuleWithImportedPath<{
+			isStickerCategoryNitroLocked?: (...args: unknown[]) => unknown
+		}>('modules/stickers/StickerCategoryUtils.tsx', mod => {
+			if (mod.isStickerCategoryNitroLocked)
+				cleanup(instead(mod, 'isStickerCategoryNitroLocked', () => false))
+		}),
+	)
 }
 
 function patchEmojiPicker({
@@ -111,13 +154,21 @@ function patchEmojiPicker({
 					},
 				),
 				getModuleWithImportedPath<{
-					default: FC<{ stickers: BasicSticker[] }>
+					default: FC<{
+						stickers: BasicSticker[]
+						isSectionNitroLocked?: boolean
+					}>
 				}>(
 					'modules/stickers/native/StickerPickerListRow.tsx',
 					StickerPickerListRowModule => {
 						cleanup(
 							before(StickerPickerListRowModule, 'default', args => {
 								const [props] = args
+
+								// Clear the section-level nitro lock so the row never
+								// short-circuits to "locked" before per-sticker checks.
+								if ('isSectionNitroLocked' in props)
+									props.isSectionNitroLocked = false
 
 								props.stickers = props.stickers.map(
 									(sticker: BasicSticker) => ({

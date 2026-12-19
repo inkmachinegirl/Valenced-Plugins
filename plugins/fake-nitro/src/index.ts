@@ -1,4 +1,3 @@
-import { ToastActionCreators } from '@valenced/discord/actions'
 import { getModules } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
 import { getErrorStack } from '@valenced/utils/error'
@@ -76,9 +75,6 @@ export default plugin<ApiOptions>({
 		let catalogFound = false
 		const diag = (text: string) => {
 			DIAG.push(text)
-			try {
-				;(ToastActionCreators as any).open('fn-diag', { text })
-			} catch {}
 		}
 
 		cleanup(
