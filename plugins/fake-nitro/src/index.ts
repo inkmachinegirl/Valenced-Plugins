@@ -43,8 +43,20 @@ export type FakeNitroPluginContext = PluginApi<ApiOptions>
 export let ProductCatalog: ProductCatalog
 export let canActuallyUse: OmitThisParameter<ProductCatalog['canUserUse']>
 
-/** DIAGNOSTIC: populated during start(), shown in the settings page. */
-export const DIAG: string[] = []
+/**
+ * Perk enum values from discord_protos/users/v1/user.tsx. These are protobuf
+ * enum numbers — wire-stable across client builds. `ProductCatalog.canUserUse`
+ * receives one of these as its first argument (NOT a property off the catalog
+ * object, which is why the old `this.STICKERS_EVERYWHERE` switch never matched
+ * and the "Get Nitro" sticker upsell kept showing).
+ */
+const Perk = {
+	CLIENT_THEMES: 17,
+	STICKERS_EVERYWHERE: 3,
+	APP_ICONS: 27,
+	STREAM_MID_QUALITY: 9,
+	STREAM_HIGH_QUALITY: 10,
+} as const
 
 export default plugin<ApiOptions>({
 	jsonStorage: {
@@ -71,69 +83,32 @@ export default plugin<ApiOptions>({
 	start(api: PluginApi<ApiOptions>) {
 		const { cleanup } = api
 
-		DIAG.length = 0
-		let catalogFound = false
-		const diag = (text: string) => {
-			DIAG.push(text)
-		}
-
 		cleanup(
-			// modules/premium/ProductCatalog.tsx
+			// modules/premium/ProductCatalog.tsx — canUserUse(perk, user)
 			getModules(withProps<ProductCatalog>('canUserUse'), Catalog => {
-				catalogFound = true
 				ProductCatalog = Catalog
 				canActuallyUse = Catalog.canUserUse.bind(Catalog)
 
 				cleanup(
 					instead(Catalog, 'canUserUse', function (args, orig) {
 						switch (args[0]) {
-							// case this.EMOJIS_EVERYWHERE:
-							// case this.ANIMATED_EMOJIS:
-							case this.CLIENT_THEMES:
-							case this.STICKERS_EVERYWHERE:
-							case this.APP_ICONS:
+							// Emojis are faked on send instead (see fakeify).
+							// case Perk.EMOJIS_EVERYWHERE:
+							// case Perk.ANIMATED_EMOJIS:
+							case Perk.CLIENT_THEMES:
+							case Perk.STICKERS_EVERYWHERE:
+							case Perk.APP_ICONS:
 								return true
-							case this.STREAM_MID_QUALITY:
-							case this.STREAM_HIGH_QUALITY:
+							case Perk.STREAM_MID_QUALITY:
+							case Perk.STREAM_HIGH_QUALITY:
 								if (api.jsonStorage.cache?.stream) return true
 						}
 
 						return Reflect.apply(orig, this, args)
 					}),
 				)
-
-				// DIAGNOSTIC: does the bypass actually take effect after patching?
-				try {
-					const test = (p: any) => {
-						try {
-							return String(Catalog.canUserUse(p))
-						} catch {
-							return 'ERR'
-						}
-					}
-					const keys = Object.keys(Catalog).filter(k => /^[A-Z_]+$/.test(k))
-					diag(
-						`catalog: FOUND. canUserUse after patch -> stickers=${test(
-							Catalog.STICKERS_EVERYWHERE,
-						)} icons=${test(Catalog.APP_ICONS)} themes=${test(
-							Catalog.CLIENT_THEMES,
-						)}`,
-					)
-					diag(
-						`consts: STICKERS_EVERYWHERE=${String(
-							Catalog.STICKERS_EVERYWHERE,
-						)} APP_ICONS=${String(Catalog.APP_ICONS)}`,
-					)
-					diag(`catalog product keys: ${keys.join(', ') || '(none)'}`)
-				} catch (e) {
-					diag(`catalog: FOUND but probe threw: ${getErrorStack(e)}`)
-				}
 			}),
 		)
-
-		setTimeout(() => {
-			if (!catalogFound) diag('catalog: NOT FOUND (withProps canUserUse)')
-		}, 5000)
 
 		for (const patches of [
 			appIcons,
@@ -143,9 +118,7 @@ export default plugin<ApiOptions>({
 		])
 			try {
 				patches(api)
-				diag(`${patches.name}: applied (no sync error)`)
 			} catch (e) {
-				diag(`${patches.name}: FAILED ${getErrorStack(e)}`)
 				api.plugin.reportError(
 					`Failed to apply patches for ${patches.name}: ${getErrorStack(e)}`,
 				)
