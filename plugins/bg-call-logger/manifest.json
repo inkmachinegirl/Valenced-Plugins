@@ -1,0 +1,20 @@
+{
+	"format": 1,
+	"id": "dev.ketsuyumi.bg-call-logger",
+	"name": "Call Drop Logger",
+	"description": "Diagnostic: logs app background/foreground changes and every voice/call/connection action with timestamps, and flags the action that drops your call. Open its settings to copy the log.",
+	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+	"icon": "SearchIcon",
+	"version": "0.1.0",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}
