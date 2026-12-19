@@ -1,6 +1,7 @@
 import TableRowAssetIcon from '@valenced/components/TableRowAssetIcon'
 import { ActionSheetActionCreators } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
+import { Stores } from '@valenced/discord/flux'
 import { getModules } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
 import { getNativeModule } from '@valenced/modules/native'
@@ -9,18 +10,31 @@ import { downloadAll, downloadable } from './download'
 import { placeGroup } from './menu-order'
 import { softInstead as instead } from './patch'
 import type { ReactElement, ReactNode } from 'react'
-import type { MediaManager, Message } from './download'
+import type { Attachment, MediaManager, Message } from './download'
 
+/** The message long-press menu: adds "Download all" there (original behaviour). */
 const LongPressKey = 'MessageLongPressActionSheet'
+/**
+ * The image-viewer "share / more" sheet. Discord's own single-image "Download"
+ * lives here (there is no one-tap download button in the viewer), so a
+ * "Save all" row sits right next to it, reachable while viewing an image.
+ */
+const MediaShareKey = 'MediaShareActionSheet'
 
 type Sheet = (props: object) => ReactNode
 type Element = ReactElement<{ children?: ReactNode }>
+
+/** The media source the viewer hands to MediaShareActionSheet. */
+interface MediaSource {
+	channelId?: string
+	messageId?: string
+}
 
 interface SheetOpener {
 	openLazy(
 		sheet: Promise<{ default: Sheet }>,
 		key: string,
-		props: { message?: Message },
+		props: { message?: Message; source?: MediaSource },
 		...rest: unknown[]
 	): void
 }
@@ -63,6 +77,31 @@ export default plugin({
 			}
 			return native ?? manager
 		}
+
+		/** The downloadable media behind whichever sheet is opening. */
+		const attachmentsFor = (
+			key: string,
+			props: { message?: Message; source?: MediaSource } | undefined,
+		): Attachment[] => {
+			if (key === LongPressKey) return downloadable(props?.message)
+			if (key === MediaShareKey) {
+				const source = props?.source
+				const channelId = source?.channelId
+				const messageId = source?.messageId
+				if (!channelId || !messageId) return []
+				try {
+					const MessageStore = Stores.MessageStore as unknown as {
+						getMessage?: (channelId: string, messageId: string) => Message
+					}
+					return downloadable(MessageStore?.getMessage?.(channelId, messageId))
+				} catch (error) {
+					logger.error('Could not resolve the viewed message:', error)
+					return []
+				}
+			}
+			return []
+		}
+
 		cleanup(
 			getModules(
 				withProps<MediaManager>('downloadMediaAsset'),
@@ -78,11 +117,26 @@ export default plugin({
 					const [sheet, key, props] = args as [
 						Promise<{ default: Sheet }>,
 						string,
-						{ message?: Message } | undefined,
+						{ message?: Message; source?: MediaSource } | undefined,
 					]
-					const attachments = downloadable(props?.message)
-					if (key !== LongPressKey || !sheet?.then || !attachments.length)
+
+					const isLongPress = key === LongPressKey
+					const isMediaShare = key === MediaShareKey
+					if ((!isLongPress && !isMediaShare) || !sheet?.then)
 						return Reflect.apply(original, this, args)
+
+					const attachments = attachmentsFor(key, props)
+					// A single file in the viewer sheet is already covered by Discord's
+					// own "Download", so "Save all" only appears when there's more there.
+					const minimum = isMediaShare ? 2 : 1
+					if (attachments.length < minimum)
+						return Reflect.apply(original, this, args)
+
+					const label = isMediaShare
+						? `Save all (${attachments.length})`
+						: attachments.length === 1
+							? 'Download'
+							: `Download all (${attachments.length})`
 
 					const wrapped = sheet.then(module => {
 						const Original = module.default
@@ -96,11 +150,7 @@ export default plugin({
 										tree,
 										<Design.ActionSheetRow.Group key="bd-menu">
 											<Design.ActionSheetRow
-												label={
-													attachments.length === 1
-														? 'Download'
-														: `Download all (${attachments.length})`
-												}
+												label={label}
 												icon={<TableRowAssetIcon name="DownloadIcon" />}
 												onPress={() => {
 													ActionSheetActionCreators.hideActionSheet(key)
