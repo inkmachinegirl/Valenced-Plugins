@@ -27,7 +27,48 @@ let EmojiUtilsModule!: EmojiUtils
 export default function fakeifyExpressions(api: FakeNitroPluginContext) {
 	patchEmojiPicker(api)
 	patchStickerGates(api)
+	patchEmojiUpsell(api)
 	patchSendAndEditMessages(api)
+}
+
+/**
+ * Hide the "Get Nitro" upsell button on the custom-emoji detail sheet.
+ *
+ * The sheet (`CustomEmojiContent`) renders that button purely when
+ * `getEmojiPopoutData(...).type === EmojiPopoutType.GET_PREMIUM`
+ * (modules/messages/getEmojiPopoutMessage.tsx). We flip a `GET_PREMIUM`
+ * result to `UNAVAILABLE`, which makes the sheet render no CTA button while
+ * keeping the rest of the popout (description, source-guild info) intact.
+ *
+ * IMPORTANT: we do NOT flip the global `canUseEmojisEverywhere` perk here.
+ * That perk feeds `getEmojiUnavailableReason` -> `isEmojiPremiumLocked`, which
+ * is what marks external emojis as `invalidEmojis` in the message parser. If
+ * we flipped it, Discord would stop treating them as invalid and emoji
+ * send-faking would silently break. This narrow data-level patch avoids that.
+ */
+function patchEmojiUpsell({ cleanup }: FakeNitroPluginContext) {
+	cleanup(
+		// modules/messages/getEmojiPopoutMessage.tsx
+		getModuleWithImportedPath<{
+			getEmojiPopoutData?: (...args: unknown[]) => { type?: string } | undefined
+			EmojiPopoutType?: { GET_PREMIUM: string; UNAVAILABLE: string }
+		}>('modules/messages/getEmojiPopoutMessage.tsx', mod => {
+			if (!mod.getEmojiPopoutData) return
+
+			const GET_PREMIUM = mod.EmojiPopoutType?.GET_PREMIUM ?? 'GET_PREMIUM'
+			const UNAVAILABLE = mod.EmojiPopoutType?.UNAVAILABLE ?? 'UNAVAILABLE'
+
+			cleanup(
+				instead(mod, 'getEmojiPopoutData', function (args, orig) {
+					const result = orig.apply(this, args) as { type?: string } | undefined
+
+					if (result && result.type === GET_PREMIUM) result.type = UNAVAILABLE
+
+					return result
+				}),
+			)
+		}),
+	)
 }
 
 /**
