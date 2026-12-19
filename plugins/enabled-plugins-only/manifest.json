@@ -5,7 +5,7 @@
 	"description": "Settings › Plugins shows only your enabled plugins. Open the Filter & Sort button to reveal every plugin again; the list tidies back up once you turn one on or off.",
 	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
 	"icon": "EyeIcon",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"

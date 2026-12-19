@@ -1,7 +1,8 @@
 /// <reference types="@valenced/types/hidden" />
 import { ActionSheetActionCreators } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
-import { isPluginEnabled, pEmitter, pList } from '@valenced/plugins/_'
+import { Clipboard } from '@valenced/externals/react-native-clipboard'
+import * as hiddenPlugins from '@valenced/plugins/_'
 import { useEffect, useState } from 'react'
 import { ScrollView } from 'react-native'
 import { softBefore as before } from './patch'
@@ -9,35 +10,50 @@ import { softBefore as before } from './patch'
 /**
  * Keeps Settings › Plugins tidy by showing only enabled plugins.
  *
- * Valenced's `pluginSettings.claimPlugins(match)` moves every plugin matching `match` off the
- * Plugins page; its returned function (and stopping this plugin) restores them. We claim the
- * disabled ones, so the page shows only what's turned on. Opening the Filter & Sort sheet reveals
- * everything again so you can find and enable a plugin, and the list tidies back up once you toggle
- * one (or from this plugin's own switches). Enabled state isn't in the claim's match info, so it's
- * read from Valenced's hidden plugins API (`pList` + `isPluginEnabled`), same as Plugin Sort; if
- * either API is missing on the build, the plugin stays inactive instead of crashing.
+ * Primary mechanism: Valenced's `pluginSettings.claimPlugins(match)` moves plugins matching `match`
+ * off the Plugins page. Enabled state isn't in the match info, so it comes from the hidden plugins
+ * API (`pList` + `isPluginEnabled`). Both are loaded dynamically and guarded; a small status panel
+ * in settings reports exactly what resolved on this build so breakage is diagnosable without a toast.
  */
 
 const SHEET = 'filter-and-sort-plugins'
 
 interface Saved {
-	/** Hide disabled plugins from Settings › Plugins. */
 	hide: boolean
-	/** Reveal everything while the Filter & Sort sheet is open. */
 	revealOnFilter: boolean
-	/** Collapse back to enabled-only after a plugin is turned on or off. */
 	snapBack: boolean
 }
 const DEFAULTS: Saved = { hide: true, revealOnFilter: true, snapBack: true }
 
 let saved: Saved = { ...DEFAULTS }
 let storage: any
-/** While true, nothing is hidden (the temporary "show everything" state). */
 let showAll = false
 let claim:
 	| ((match: (info: { id: string }) => boolean) => () => void)
 	| undefined
 let release: (() => void) | undefined
+
+// Hidden plugins API, resolved dynamically so a missing build doesn't crash the import.
+let hidden: {
+	pList?: any
+	isPluginEnabled?: (p: any) => boolean
+	pEmitter?: any
+} = {}
+
+const diag = {
+	pluginSettings: false,
+	claimPlugins: false,
+	pList: false,
+	isPluginEnabled: false,
+	pEmitter: false,
+	active: false,
+	total: 0,
+	enabled: 0,
+	disabled: 0,
+	hidingNow: 0,
+	sheetProps: '(open Filter & Sort once)',
+	lastError: '',
+}
 
 const listeners = new Set<() => void>()
 const notify = () => {
@@ -53,25 +69,68 @@ function save() {
 	} catch {}
 }
 
+function loadHidden() {
+	try {
+		const h = hiddenPlugins as any
+		hidden = {
+			pList: h?.pList,
+			isPluginEnabled: h?.isPluginEnabled,
+			pEmitter: h?.pEmitter,
+		}
+	} catch (e) {
+		diag.lastError = `hidden: ${String((e as any)?.message ?? e)}`
+		hidden = {}
+	}
+	try {
+		diag.pList = !!hidden?.pList && typeof hidden.pList.values === 'function'
+	} catch {
+		diag.pList = false
+	}
+	diag.isPluginEnabled = typeof hidden?.isPluginEnabled === 'function'
+	diag.pEmitter = !!hidden?.pEmitter
+}
+
+function eachPlugin(): any[] {
+	try {
+		if (hidden?.pList?.values) return [...hidden.pList.values()]
+	} catch {}
+	return []
+}
 function findPlugin(id: string): any {
 	try {
-		const got = (pList as any)?.get?.(id)
+		const got = hidden?.pList?.get?.(id)
 		if (got) return got
-		for (const p of (pList as any).values())
-			if (p?.manifest?.id === id) return p
+		for (const p of eachPlugin()) if (p?.manifest?.id === id) return p
 	} catch {}
 	return undefined
 }
-
-/** Disabled installed plugins are hidden; anything not installed (e.g. Browse listings) is left alone. */
+const enabledOf = (p: any): boolean => {
+	try {
+		return hidden?.isPluginEnabled ? hidden.isPluginEnabled(p) : true
+	} catch {
+		return true
+	}
+}
 const isHidden = (id: string) => {
 	const p = findPlugin(id)
-	if (!p) return false
-	try {
-		return !isPluginEnabled(p)
-	} catch {
-		return false
+	return !!p && !enabledOf(p)
+}
+
+function recount() {
+	let total = 0
+	let on = 0
+	let hidingNow = 0
+	for (const p of eachPlugin()) {
+		const id = p?.manifest?.id
+		if (!id) continue
+		total++
+		if (enabledOf(p)) on++
+		else if (!showAll && saved.hide) hidingNow++
 	}
+	diag.total = total
+	diag.enabled = on
+	diag.disabled = total - on
+	diag.hidingNow = hidingNow
 }
 
 function applyClaim() {
@@ -79,10 +138,13 @@ function applyClaim() {
 		release?.()
 	} catch {}
 	release = undefined
+	recount()
 	if (!claim || !saved.hide) return
 	try {
 		release = claim(info => !showAll && isHidden(info.id))
-	} catch {}
+	} catch (e) {
+		diag.lastError = `claim: ${String((e as any)?.message ?? e)}`
+	}
 }
 
 function setShowAll(value: boolean) {
@@ -92,20 +154,9 @@ function setShowAll(value: boolean) {
 	notify()
 }
 
-function counts() {
-	let total = 0
-	let on = 0
-	try {
-		for (const p of (pList as any).values()) {
-			const id = p?.manifest?.id
-			if (!id) continue
-			total++
-			try {
-				if (isPluginEnabled(p)) on++
-			} catch {}
-		}
-	} catch {}
-	return { total, on }
+function Row({ k, v }: { k: string; v: string }) {
+	const { TableRow } = Design as any
+	return <TableRow label={k} subLabel={v} />
 }
 
 function SettingsPage() {
@@ -116,15 +167,27 @@ function SettingsPage() {
 		listeners.add(l)
 		return () => void listeners.delete(l)
 	}, [])
-	const refresh = () => bump(n => n + 1)
-	const { total, on } = counts()
+	const refresh = () => {
+		recount()
+		bump(n => n + 1)
+	}
+	recount()
+
+	const status =
+		`active=${diag.active} hiding=${diag.hidingNow}\n` +
+		`plugins: ${diag.enabled} on / ${diag.disabled} off / ${diag.total} total\n` +
+		`api: pluginSettings=${diag.pluginSettings} claimPlugins=${diag.claimPlugins} ` +
+		`pList=${diag.pList} isPluginEnabled=${diag.isPluginEnabled} pEmitter=${diag.pEmitter}\n` +
+		`showAll=${showAll}\n` +
+		`filter sheet props: ${diag.sheetProps}` +
+		(diag.lastError ? `\nerror: ${diag.lastError}` : '')
 
 	return (
 		<ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 80 }}>
 			<Text variant="text-md/normal" style={{ marginBottom: 12 }}>
-				Settings › Plugins shows only your enabled plugins ({on} of {total}).
-				Open the Filter & Sort button there to see every plugin again — the list
-				tidies back up once you turn one on or off.
+				Settings › Plugins shows only your enabled plugins. Open the Filter &
+				Sort button there to reveal every plugin again; the list tidies back up
+				once you turn one on or off.
 			</Text>
 
 			<TableRowGroup title="Behaviour">
@@ -160,25 +223,23 @@ function SettingsPage() {
 						refresh()
 					}}
 				/>
-			</TableRowGroup>
-
-			<TableRowGroup title="Now">
 				<TableSwitchRow
 					label="Showing all plugins right now"
 					subLabel={
-						showAll
-							? 'Everything is visible. Turn off to show only enabled.'
-							: 'Only enabled plugins are shown. Turn on to reveal all.'
+						showAll ? 'Everything is visible.' : 'Only enabled are shown.'
 					}
 					value={showAll}
 					onValueChange={(v: boolean) => setShowAll(v)}
 				/>
-				{!saved.hide ? (
-					<TableRow
-						label="Hiding is off"
-						subLabel="Enable “Hide disabled plugins” above to use this."
-					/>
-				) : null}
+			</TableRowGroup>
+
+			<TableRowGroup title="Status (debug build)">
+				<TableRow
+					label="Copy status"
+					subLabel="Tap to copy, then paste it back so I can fix what's missing."
+					onPress={() => void Clipboard.setString(status)}
+				/>
+				<Row k="Status" v={status} />
 			</TableRowGroup>
 		</ScrollView>
 	)
@@ -187,49 +248,52 @@ function SettingsPage() {
 export default plugin<{ jsonStorage: Saved }>({
 	jsonStorage: { load: true, default: DEFAULTS },
 	start(api) {
-		const { cleanup, jsonStorage, pluginSettings } = api as any
+		const a = api as any
+		const { cleanup, jsonStorage } = a
 		storage = jsonStorage
 		saved = { ...DEFAULTS, ...(jsonStorage?.cache ?? {}) }
-
-		const claimFn = pluginSettings?.claimPlugins
-		let hiddenOk = false
-		try {
-			hiddenOk =
-				typeof (pList as any)?.values === 'function' &&
-				typeof isPluginEnabled === 'function'
-		} catch {}
-		if (typeof claimFn !== 'function' || !hiddenOk) {
-			try {
-				console.warn(
-					'[enabled-plugins-only] Valenced claimPlugins / hidden plugins API unavailable; inactive.',
-				)
-			} catch {}
-			return
-		}
-		claim = claimFn.bind(pluginSettings)
 		showAll = false
+
+		loadHidden()
+
+		const ps = a.pluginSettings
+		diag.pluginSettings = !!ps
+		const claimFn = ps?.claimPlugins
+		diag.claimPlugins = typeof claimFn === 'function'
+		if (typeof claimFn === 'function') claim = claimFn.bind(ps)
+
+		diag.active = !!claim && diag.pList && diag.isPluginEnabled && saved.hide
 		applyClaim()
 
-		const emitter: any = pEmitter
+		const emitter: any = hidden?.pEmitter
 		const onState = () => {
 			if (showAll && saved.snapBack) showAll = false
 			applyClaim()
 			notify()
 		}
-		emitter?.on?.('stateUpdate', onState)
-		emitter?.on?.('install', onState)
+		if (emitter?.on) {
+			emitter.on('stateUpdate', onState)
+			emitter.on('install', onState)
+		}
 
 		cleanup(
 			before(ActionSheetActionCreators as any, 'openLazy', (args: any[]) => {
-				if (args?.[1] === SHEET && saved.hide && saved.revealOnFilter)
-					setShowAll(true)
+				if (args?.[1] === SHEET) {
+					try {
+						diag.sheetProps =
+							Object.keys(args?.[2] ?? {}).join(', ') || '(none)'
+					} catch {}
+					if (saved.hide && saved.revealOnFilter) setShowAll(true)
+				}
 				return args
 			}),
 			() => {
-				emitter?.off?.('stateUpdate', onState) ??
-					emitter?.removeListener?.('stateUpdate', onState)
-				emitter?.off?.('install', onState) ??
-					emitter?.removeListener?.('install', onState)
+				try {
+					emitter?.off?.('stateUpdate', onState) ??
+						emitter?.removeListener?.('stateUpdate', onState)
+					emitter?.off?.('install', onState) ??
+						emitter?.removeListener?.('install', onState)
+				} catch {}
 				try {
 					release?.()
 				} catch {}
