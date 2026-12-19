@@ -138,22 +138,46 @@ export default plugin<{ jsonStorage: Stored }>({
 			...DEFAULTS,
 			...(jsonStorage.cache?.settings ?? {}),
 		})
+
+		// `load: true` loads the stored file ASYNCHRONOUSLY, so `jsonStorage.cache`
+		// is still the empty default when start() runs. If we persisted now we'd
+		// overwrite last session's log before it ever loaded. So: buffer events in
+		// memory, and don't write to disk until get() has brought the old log in.
+		let ready = false
 		persistLog = (log: Entry[]) => {
+			if (!ready) return
 			try {
 				jsonStorage.set({ settings: getSettings(), log }, true)
 			} catch {}
 		}
 
-		// Restore the log from disk so a forced restart doesn't lose the evidence.
-		const stored = jsonStorage.cache
-		if (Array.isArray(stored?.log)) events = stored.log.slice(0, MEM_MAX)
+		const finishInit = (base: Stored | undefined) => {
+			// Any events recorded while loading are newer than the disk log, so they
+			// go in front (events are newest-first).
+			if (Array.isArray(base?.log))
+				events = [...events, ...base.log].slice(0, MEM_MAX)
+			ready = true
+			record({
+				kind: 'started',
+				at: Date.now(),
+				appState: AppState.currentState,
+				detail: 'watchdog started',
+			})
+		}
 
-		record({
-			kind: 'started',
-			at: Date.now(),
-			appState: AppState.currentState,
-			detail: 'watchdog started',
-		})
+		// Restore the log from disk so a forced restart doesn't lose the evidence.
+		try {
+			const p = jsonStorage.get?.() as Promise<Stored> | undefined
+			if (p && typeof p.then === 'function') {
+				p.then(finishInit, () =>
+					finishInit(jsonStorage.cache as Stored | undefined),
+				)
+			} else {
+				finishInit(jsonStorage.cache as Stored | undefined)
+			}
+		} catch {
+			finishInit(jsonStorage.cache as Stored | undefined)
+		}
 
 		// ---- AppState: separate OS background-suspension from real freezes ----
 		let appState: string = AppState.currentState
