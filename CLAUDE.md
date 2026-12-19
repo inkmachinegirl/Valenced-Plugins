@@ -31,6 +31,7 @@ Private plugins (folder → name):
 | `chatlock-plus` | Chat Lock+ | Fork of coder.gg's Chat Lock (GPL-3.0, il1ll/ValencedPlugins): no hook crash when started late. Ships the original's prebuilt `plugin.jar` (the pack script includes it) |
 | `floating-browser` | Floating Browser | Floating browser window over Discord (moved from public); extensions, ad blocking, user scripts |
 | `better-channel-list` | Better Channel List+ | |
+| `bulk-downloads` | Bulk Downloads | Fork of dariussbezy's Bulk Downloads (**no licence**: forked at the user's explicit request, personal use only, never publish): Proxy-safe `instead` so it starts on newer Valenced |
 | `fake-nickname` | Fake Nickname+ | |
 | `ghost-log` | Ghost Log+ | |
 | `instant-actions` | Instant Actions+ | |

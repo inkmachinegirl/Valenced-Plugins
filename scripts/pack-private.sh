@@ -9,6 +9,15 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 out="private/_zips"
 mkdir -p "$out"
+# The valenced-plugin CLI ships as TypeScript; Node >= 22 refuses to import it from node_modules
+# (ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING), so prefer bun (what the Gradle build uses too).
+BUN="$(command -v bun || true)"
+[ -z "$BUN" ] && [ -x "$HOME/.bun/bin/bun" ] && BUN="$HOME/.bun/bin/bun"
+build_plugin() {
+	if [ -n "$BUN" ]; then "$BUN" --bun run build "$1" --plugins-dir private >/dev/null
+	else npx valenced-plugin build "$1" --plugins-dir private >/dev/null
+	fi
+}
 names=("$@")
 if [ ${#names[@]} -eq 0 ]; then
 	for m in private/*/manifest.json; do names+=("$(basename "$(dirname "$m")")"); done
@@ -18,7 +27,7 @@ for name in "${names[@]}"; do
 	[ -f "$dir/manifest.json" ] || { echo "skip $name (no manifest)"; continue; }
 	id=$(node -p "require('./$dir/manifest.json').id")
 	version=$(node -p "require('./$dir/manifest.json').version")
-	npx valenced-plugin build "$name" --plugins-dir private >/dev/null
+	build_plugin "$name"
 	stage=$(mktemp -d)
 	cp "$dir/manifest.json" "$dir/build/js/index.js" "$stage/"
 	files=(manifest.json index.js)
