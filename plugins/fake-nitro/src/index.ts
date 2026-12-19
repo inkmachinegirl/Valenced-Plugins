@@ -1,3 +1,4 @@
+import { ToastActionCreators } from '@valenced/discord/actions'
 import { getModules } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
 import { getErrorStack } from '@valenced/utils/error'
@@ -68,9 +69,17 @@ export default plugin<ApiOptions>({
 	start(api: PluginApi<ApiOptions>) {
 		const { cleanup } = api
 
+		let catalogFound = false
+		const diagToast = (text: string) => {
+			try {
+				;(ToastActionCreators as any).open('fn-diag', { text })
+			} catch {}
+		}
+
 		cleanup(
 			// modules/premium/ProductCatalog.tsx
 			getModules(withProps<ProductCatalog>('canUserUse'), Catalog => {
+				catalogFound = true
 				ProductCatalog = Catalog
 				canActuallyUse = Catalog.canUserUse.bind(Catalog)
 
@@ -91,8 +100,26 @@ export default plugin<ApiOptions>({
 						return Reflect.apply(orig, this, args)
 					}),
 				)
+
+				// DIAGNOSTIC: does the bypass actually take effect after patching?
+				try {
+					const test = (p: any) => {
+						try {
+							return String(Catalog.canUserUse(p))
+						} catch {
+							return 'ERR'
+						}
+					}
+					diagToast(
+						`FN: found ✓ stickers=${test(Catalog.STICKERS_EVERYWHERE)} icons=${test(Catalog.APP_ICONS)} se=${String(Catalog.STICKERS_EVERYWHERE)}`,
+					)
+				} catch {}
 			}),
 		)
+
+		setTimeout(() => {
+			if (!catalogFound) diagToast('FN: ProductCatalog NOT found')
+		}, 5000)
 
 		for (const patches of [
 			appIcons,
