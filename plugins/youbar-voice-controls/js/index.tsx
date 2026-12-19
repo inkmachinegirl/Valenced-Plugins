@@ -160,92 +160,98 @@ function renderButtons(this: unknown, args: any[], orig: any) {
 	const s = settings()
 
 	const res = orig(...args)
-	if (!res?.props?.children) return res
+	// Never let a bad injection blank the bell (and with it the whole bar): on any doubt or error,
+	// fall back to the original, unmodified bell element.
+	try {
+		if (!res?.props?.children) return res
 
-	const Container = res.type
-	const base = res.props.children.props ?? {}
-	const size = base.size ?? 'sm'
-	const idle = base.variant ?? 'tertiary'
+		const Container = res.type
+		const base = res.props.children.props ?? {}
+		const size = base.size ?? 'sm'
+		const idle = base.variant ?? 'tertiary'
 
-	const make = (key: ButtonKey) => {
-		switch (key) {
-			case 'mute':
-				return (
-					<Container key="ybc-mute">
-						<View>
+		const make = (key: ButtonKey) => {
+			switch (key) {
+				case 'mute':
+					return (
+						<Container key="ybc-mute">
+							<View>
+								<IconButton
+									accessibilityLabel={muted ? 'Unmute' : 'Mute'}
+									variant={muted ? 'destructive' : idle}
+									size={size}
+									icon={asset('MicrophoneIcon')}
+									onPress={() => audioActions()?.toggleSelfMute({})}
+								/>
+								{muted && <Slash />}
+							</View>
+						</Container>
+					)
+				case 'deafen':
+					return (
+						<Container key="ybc-deafen">
+							<View>
+								<IconButton
+									accessibilityLabel={deafened ? 'Undeafen' : 'Deafen'}
+									variant={deafened ? 'destructive' : idle}
+									size={size}
+									icon={asset('HeadphonesIcon')}
+									onPress={() => audioActions()?.toggleSelfDeaf({})}
+								/>
+								{deafened && <Slash />}
+							</View>
+						</Container>
+					)
+				case 'settings':
+					return (
+						<Container key="ybc-settings">
 							<IconButton
-								accessibilityLabel={muted ? 'Unmute' : 'Mute'}
-								variant={muted ? 'destructive' : idle}
+								accessibilityLabel="User Settings"
+								variant={idle}
 								size={size}
-								icon={asset('MicrophoneIcon')}
-								onPress={() => audioActions()?.toggleSelfMute({})}
+								icon={asset('SettingsIcon')}
+								onPress={() =>
+									RootNavigationRef.getRootNavigationRef()?.navigate('settings')
+								}
 							/>
-							{muted && <Slash />}
-						</View>
-					</Container>
-				)
-			case 'deafen':
-				return (
-					<Container key="ybc-deafen">
-						<View>
+						</Container>
+					)
+				case 'dm':
+					return (
+						<Container key="ybc-dm">
 							<IconButton
-								accessibilityLabel={deafened ? 'Undeafen' : 'Deafen'}
-								variant={deafened ? 'destructive' : idle}
+								accessibilityLabel="Direct Messages"
+								variant={idle}
 								size={size}
-								icon={asset('HeadphonesIcon')}
-								onPress={() => audioActions()?.toggleSelfDeaf({})}
+								icon={asset('ChatIcon')}
+								onPress={() => transitionToGuild('@me')}
 							/>
-							{deafened && <Slash />}
-						</View>
-					</Container>
-				)
-			case 'settings':
-				return (
-					<Container key="ybc-settings">
-						<IconButton
-							accessibilityLabel="User Settings"
-							variant={idle}
-							size={size}
-							icon={asset('SettingsIcon')}
-							onPress={() =>
-								RootNavigationRef.getRootNavigationRef()?.navigate('settings')
-							}
-						/>
-					</Container>
-				)
-			case 'dm':
-				return (
-					<Container key="ybc-dm">
-						<IconButton
-							accessibilityLabel="Direct Messages"
-							variant={idle}
-							size={size}
-							icon={asset('ChatIcon')}
-							onPress={() => transitionToGuild('@me')}
-						/>
-					</Container>
-				)
-			case 'favorites':
-				return (
-					<Container key="ybc-favorites">
-						<IconButton
-							accessibilityLabel="Favorites"
-							variant={idle}
-							size={size}
-							icon={asset('StarIcon')}
-							onPress={() => transitionToGuild('@favorites')}
-						/>
-					</Container>
-				)
+						</Container>
+					)
+				case 'favorites':
+					return (
+						<Container key="ybc-favorites">
+							<IconButton
+								accessibilityLabel="Favorites"
+								variant={idle}
+								size={size}
+								icon={asset('StarIcon')}
+								onPress={() => transitionToGuild('@favorites')}
+							/>
+						</Container>
+					)
+			}
 		}
-	}
 
-	return (
-		<>
-			{BUTTON_ORDER.filter(key => s[key]).map(make)}
-			{res}
-		</>
-	)
+		return (
+			<>
+				{BUTTON_ORDER.filter(key => s[key]).map(make)}
+				{res}
+			</>
+		)
+	} catch {
+		return res
+	}
 }
 
 /** Memo/forwardRef/plain export → [host, key] so we patch the right callable. */
@@ -324,7 +330,7 @@ export default plugin<{ jsonStorage: Settings }>({
 								// hook order stays stable; then drop the output during a call.
 								let hide = false
 								try {
-									hide = settings().hideInCall && inCall()
+									hide = settings().hideInCall === true && inCall() === true
 								} catch {}
 								const out = Reflect.apply(o, this, a)
 								return hide ? null : out

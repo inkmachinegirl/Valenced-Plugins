@@ -23,7 +23,7 @@ const CALL_ITEMS: SettingItem[] = [
 		icon: 'EyeSlashIcon',
 		label: 'Hide bar during a call',
 		subLabel:
-			'While you\u2019re in a voice call, hide the top account bar so only the call dock is left.',
+			'Off by default. While you\u2019re connected to a voice call, hide the whole account bar (not just on the call screen) so the stacked second row is gone.',
 	},
 ]
 

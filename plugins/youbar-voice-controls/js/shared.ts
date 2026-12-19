@@ -14,7 +14,7 @@ export interface Settings {
 }
 
 export const DefaultSettings: Settings = {
-	hideInCall: true,
+	hideInCall: false,
 	mute: true,
 	deafen: true,
 	settings: true,
