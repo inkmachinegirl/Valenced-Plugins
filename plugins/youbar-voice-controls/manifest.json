@@ -5,7 +5,7 @@
 	"description": "Desktop-style You Bar buttons (mute, deafen, settings, DMs, favorites), plus an option to hide the whole bar during a voice call so only the call dock is left. Merges & fixes Desktop Bar (coder.gg) and YouBar+ (Purple_Eye), both GPL-3.0.",
 	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
 	"icon": "SettingsIcon",
-	"version": "0.3.1",
+	"version": "0.3.2",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"

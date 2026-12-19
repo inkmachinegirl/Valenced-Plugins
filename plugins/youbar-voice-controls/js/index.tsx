@@ -118,9 +118,10 @@ function inCall(): boolean {
 	}
 }
 
-const SLASH_RED = '#d22d39'
-
-/** The red diagonal slash desktop draws over an active mute/deafen button. */
+/**
+ * The diagonal slash drawn over an active mute/deafen button. White with a dark edge so it stays
+ * readable on top of the themed "active" accent fill (rather than clashing red-on-accent).
+ */
 function Slash() {
 	return (
 		<View
@@ -140,8 +141,8 @@ function Slash() {
 					width: 24,
 					height: 5,
 					borderRadius: 2.5,
-					backgroundColor: '#f9e9ea',
-					borderColor: SLASH_RED,
+					backgroundColor: '#ffffff',
+					borderColor: 'rgba(0, 0, 0, 0.45)',
 					borderWidth: 1.5,
 					transform: [{ rotate: '45deg' }],
 				}}
@@ -178,7 +179,7 @@ function renderButtons(this: unknown, args: any[], orig: any) {
 							<View>
 								<IconButton
 									accessibilityLabel={muted ? 'Unmute' : 'Mute'}
-									variant={muted ? 'destructive' : idle}
+									variant={muted ? 'active' : idle}
 									size={size}
 									icon={asset('MicrophoneIcon')}
 									onPress={() => audioActions()?.toggleSelfMute({})}
@@ -193,7 +194,7 @@ function renderButtons(this: unknown, args: any[], orig: any) {
 							<View>
 								<IconButton
 									accessibilityLabel={deafened ? 'Undeafen' : 'Deafen'}
-									variant={deafened ? 'destructive' : idle}
+									variant={deafened ? 'active' : idle}
 									size={size}
 									icon={asset('HeadphonesIcon')}
 									onPress={() => audioActions()?.toggleSelfDeaf({})}
