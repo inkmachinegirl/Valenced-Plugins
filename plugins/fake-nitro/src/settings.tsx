@@ -1,12 +1,15 @@
 import { TableRowAssetIcon } from '@valenced/components'
 import Page from '@valenced/components/Page'
 import { Design } from '@valenced/discord/design'
+import { Clipboard } from '@valenced/externals/react-native-clipboard'
 import { ScrollView } from 'react-native'
+import { DIAG } from '.'
 import type { FakeNitroSettingsComponentProps } from '.'
 
 const {
 	Slider,
 	Stack,
+	Text,
 	TableRadioGroup,
 	TableRadioRow,
 	TableRow,
@@ -22,6 +25,7 @@ export function SettingsComponent({ api }: FakeNitroSettingsComponentProps) {
 		<Page>
 			<ScrollView>
 				<Stack spacing={24}>
+					<Diagnostics />
 					<EmojisSettings api={api} />
 					<StickersSettings api={api} />
 					<ExpressionsSettings api={api} />
@@ -29,6 +33,23 @@ export function SettingsComponent({ api }: FakeNitroSettingsComponentProps) {
 				</Stack>
 			</ScrollView>
 		</Page>
+	)
+}
+
+function Diagnostics() {
+	const text = DIAG.length ? DIAG.join('\n') : 'No diagnostics captured yet.'
+	return (
+		<TableRowGroup title="Diagnostics (debug build)">
+			<TableRow
+				label="Copy diagnostics"
+				subLabel="Tap to copy, then paste it back so the bypass can be fixed."
+				onPress={() => void Clipboard.setString(text)}
+			/>
+			<TableRow
+				label="Status"
+				subLabel={<Text variant="text-xs/normal">{text}</Text>}
+			/>
+		</TableRowGroup>
 	)
 }
 

@@ -44,6 +44,9 @@ export type FakeNitroPluginContext = PluginApi<ApiOptions>
 export let ProductCatalog: ProductCatalog
 export let canActuallyUse: OmitThisParameter<ProductCatalog['canUserUse']>
 
+/** DIAGNOSTIC: populated during start(), shown in the settings page. */
+export const DIAG: string[] = []
+
 export default plugin<ApiOptions>({
 	jsonStorage: {
 		load: true,
@@ -69,8 +72,10 @@ export default plugin<ApiOptions>({
 	start(api: PluginApi<ApiOptions>) {
 		const { cleanup } = api
 
+		DIAG.length = 0
 		let catalogFound = false
-		const diagToast = (text: string) => {
+		const diag = (text: string) => {
+			DIAG.push(text)
 			try {
 				;(ToastActionCreators as any).open('fn-diag', { text })
 			} catch {}
@@ -110,15 +115,28 @@ export default plugin<ApiOptions>({
 							return 'ERR'
 						}
 					}
-					diagToast(
-						`FN: found ✓ stickers=${test(Catalog.STICKERS_EVERYWHERE)} icons=${test(Catalog.APP_ICONS)} se=${String(Catalog.STICKERS_EVERYWHERE)}`,
+					const keys = Object.keys(Catalog).filter(k => /^[A-Z_]+$/.test(k))
+					diag(
+						`catalog: FOUND. canUserUse after patch -> stickers=${test(
+							Catalog.STICKERS_EVERYWHERE,
+						)} icons=${test(Catalog.APP_ICONS)} themes=${test(
+							Catalog.CLIENT_THEMES,
+						)}`,
 					)
-				} catch {}
+					diag(
+						`consts: STICKERS_EVERYWHERE=${String(
+							Catalog.STICKERS_EVERYWHERE,
+						)} APP_ICONS=${String(Catalog.APP_ICONS)}`,
+					)
+					diag(`catalog product keys: ${keys.join(', ') || '(none)'}`)
+				} catch (e) {
+					diag(`catalog: FOUND but probe threw: ${getErrorStack(e)}`)
+				}
 			}),
 		)
 
 		setTimeout(() => {
-			if (!catalogFound) diagToast('FN: ProductCatalog NOT found')
+			if (!catalogFound) diag('catalog: NOT FOUND (withProps canUserUse)')
 		}, 5000)
 
 		for (const patches of [
@@ -129,7 +147,9 @@ export default plugin<ApiOptions>({
 		])
 			try {
 				patches(api)
+				diag(`${patches.name}: applied (no sync error)`)
 			} catch (e) {
+				diag(`${patches.name}: FAILED ${getErrorStack(e)}`)
 				api.plugin.reportError(
 					`Failed to apply patches for ${patches.name}: ${getErrorStack(e)}`,
 				)
