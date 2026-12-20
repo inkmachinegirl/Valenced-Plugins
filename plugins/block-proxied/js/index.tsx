@@ -335,42 +335,35 @@ function SettingsComponent({ api }: { api: any }) {
 					there's nothing on the message to tie it to a blocked user then.
 				</Text>
 
-				<TableRowGroup title="Diagnostics">
-					<Text
-						variant="text-sm/normal"
-						color="text-muted"
-						style={{ padding: 12 }}
-					>
-						If an app message still shows through, open that server channel,
-						scroll so the app message is on screen, come back here and tap Scan.
-						Then Copy and send me the dump — it shows what those messages carry
-						(embed author, footer, link…) so I can tie them to the blocked
-						person.
-					</Text>
-				</TableRowGroup>
-
-				<Button
-					text="Scan last channel for app messages"
-					variant="primary"
-					onPress={() => {
-						lastReport = scanLastChannel()
-						for (const fn of reportListeners) fn()
-					}}
-				/>
-				<Button
-					text="Copy report"
-					variant="secondary"
-					onPress={() => {
-						try {
-							Clipboard.setString(lastReport)
-						} catch {}
-					}}
-				/>
-				<Text
-					variant="text-xs/normal"
-					selectable
-					style={{ fontFamily: 'monospace' }}
-				>
+				<Text variant="text-md/semibold">Diagnostics</Text>
+				<Text variant="text-sm/normal" color="text-muted">
+					If an app message still shows through, open that server channel,
+					scroll so the app message is on screen, come back here and tap Scan.
+					Then Copy and send me the dump — it shows what those messages carry
+					(embed author, footer, link…) so I can tie them to the blocked person.
+				</Text>
+				<Stack direction="horizontal" spacing={8}>
+					<Button
+						text="Scan last channel"
+						variant="primary"
+						size="sm"
+						onPress={() => {
+							lastReport = scanLastChannel()
+							for (const fn of reportListeners) fn()
+						}}
+					/>
+					<Button
+						text="Copy report"
+						variant="secondary"
+						size="sm"
+						onPress={() => {
+							try {
+								Clipboard.setString(lastReport)
+							} catch {}
+						}}
+					/>
+				</Stack>
+				<Text variant="text-xs/normal" selectable>
 					{lastReport}
 				</Text>
 			</Stack>
