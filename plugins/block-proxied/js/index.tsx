@@ -1,6 +1,8 @@
 import { Design } from '@valenced/discord/design'
 import { Stores } from '@valenced/discord/flux'
 import { Clipboard } from '@valenced/externals/react-native-clipboard'
+import { getModules } from '@valenced/modules/finders'
+import { withName } from '@valenced/modules/finders/filters'
 import { useEffect, useState } from 'react'
 import { ScrollView } from 'react-native'
 import { softInstead as instead } from './patch'
@@ -54,6 +56,11 @@ interface Settings {
 	 * (case-insensitive) is hidden.
 	 */
 	hiddenNames: string[]
+	/**
+	 * Also remove the "N blocked messages" / "N ignored messages" placeholder row,
+	 * so hidden content leaves no trace at all (instead of a collapsed count).
+	 */
+	hidePlaceholder: boolean
 }
 
 const DEFAULTS: Settings = {
@@ -61,6 +68,7 @@ const DEFAULTS: Settings = {
 	hideIgnored: true,
 	matchByName: false,
 	hiddenNames: [],
+	hidePlaceholder: true,
 }
 
 let storage: any
@@ -283,6 +291,32 @@ function proxyVerdict(message: any): 'blocked' | 'ignored' | null {
 	return null
 }
 
+/**
+ * Whether the "N blocked/ignored messages" placeholder for a collapsed row's
+ * first message should be dropped entirely. True when its real author is a
+ * blocked/ignored user we hide, or when it's an app message this plugin hides.
+ * `rowMsg` is the trimmed message off a blocked-group row; we resolve the full
+ * record from MessageStore so proxyVerdict sees the webhook/app fields.
+ */
+function shouldHidePlaceholder(rowMsg: any): boolean {
+	if (!rowMsg) return false
+	const s = settings()
+	const r = rel()
+	const aid = rowMsg.authorId ?? rowMsg.author?.id
+	if (aid && r) {
+		if (s.hideBlocked && r.isBlocked?.(aid)) return true
+		if (s.hideIgnored && r.isIgnored?.(aid)) return true
+	}
+	try {
+		const cid = rowMsg.channelId ?? rowMsg.channel_id
+		const id = rowMsg.id
+		const full =
+			(cid && id ? messageStore()?.getMessage?.(cid, id) : null) ?? rowMsg
+		if (proxyVerdict(full)) return true
+	} catch {}
+	return false
+}
+
 export default plugin<{ jsonStorage: Settings }>({
 	jsonStorage: { load: true, default: DEFAULTS },
 	start({ cleanup, jsonStorage }) {
@@ -315,6 +349,43 @@ export default plugin<{ jsonStorage: Settings }>({
 			try {
 				r?.emitChange?.()
 			} catch {}
+
+			// Remove the "N blocked/ignored messages" placeholder rows entirely, so
+			// hidden content leaves no trace. The chat's row builder calls createRow
+			// per row; a blocked group is type 2, an ignored group type 6, and the
+			// collapsed message sits in row.content[0].message. Skipping the original
+			// means the row is never added — no placeholder.
+			cleanup(
+				getModules(
+					withName<any>('ChatManager'),
+					(ChatManager: any) => {
+						try {
+							const proto = ChatManager?.prototype
+							if (typeof proto?.createRow !== 'function') return
+							cleanup(
+								instead(
+									proto,
+									'createRow',
+									function (this: unknown, args: any[], orig: any) {
+										try {
+											const row = args?.[0]
+											const type = row?.type
+											if (
+												(type === 2 || type === 6) &&
+												settings().hidePlaceholder &&
+												shouldHidePlaceholder(row?.content?.[0]?.message)
+											)
+												return undefined
+										} catch {}
+										return Reflect.apply(orig, this, args)
+									},
+								),
+							)
+						} catch {}
+					},
+					{ max: 10 },
+				),
+			)
 		} catch {}
 
 		cleanup(() => {
@@ -370,8 +441,9 @@ function SettingsComponent({ api }: { api: any }) {
 					Hides messages that apps, bots or webhooks post on behalf of people
 					you've blocked or ignored — so a blocked person can't reach you
 					through a server's repost/replace app. Hidden the same way Discord
-					hides a blocked user's own messages (it follows your "Show blocked
-					messages" setting). Normal people's messages are never touched.
+					hides a blocked user's own messages, and (below) it can also remove
+					the "N blocked messages" placeholder so there's no trace at all.
+					Normal people's messages are never touched.
 				</Text>
 
 				<TableRowGroup title="Hide app messages from">
@@ -395,6 +467,17 @@ function SettingsComponent({ api }: { api: any }) {
 						subLabel="Catches webhook reposts that impersonate the person (their name & avatar) with no user ID attached. Off by default: if two people share a name, the other could be hidden too."
 						value={s.matchByName}
 						onValueChange={(matchByName: boolean) => set({ matchByName })}
+					/>
+				</TableRowGroup>
+
+				<TableRowGroup title="Placeholder">
+					<TableSwitchRow
+						label='Remove the "N blocked messages" row'
+						subLabel="Hide the collapsed placeholder entirely, so hidden content leaves no trace instead of a tappable count. Reopen the channel after changing this."
+						value={s.hidePlaceholder}
+						onValueChange={(hidePlaceholder: boolean) =>
+							set({ hidePlaceholder })
+						}
 					/>
 				</TableRowGroup>
 

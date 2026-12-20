@@ -2,10 +2,10 @@
 	"format": 1,
 	"id": "dev.ketsuyumi.block-proxied",
 	"name": "Block Proxied Messages",
-	"description": "Hide messages that apps/bots/webhooks post on behalf of people you've blocked or ignored. Matches the triggering user (interaction), the replied-to user, and optionally the display name, then hides the message the same way Discord hides a blocked user's.",
+	"description": "Hide messages that apps/bots/webhooks post on behalf of people you've blocked or ignored, hide specific proxy/webhook identities by name, and optionally remove the \"N blocked messages\" placeholder so hidden content leaves no trace.",
 	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
 	"icon": "EyeSlashIcon",
-	"version": "0.3.1",
+	"version": "0.4.0",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
