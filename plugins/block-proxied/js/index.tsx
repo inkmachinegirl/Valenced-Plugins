@@ -1,6 +1,8 @@
 import { Design } from '@valenced/discord/design'
 import { Stores } from '@valenced/discord/flux'
+import { Clipboard } from '@valenced/externals/react-native-clipboard'
 import { instead } from '@valenced/patcher'
+import { useEffect, useState } from 'react'
 import { ScrollView } from 'react-native'
 
 /**
@@ -28,7 +30,7 @@ import { ScrollView } from 'react-native'
  * person's reply to a blocked user is never touched.
  */
 
-const { Stack, Text, TableRowGroup, TableSwitchRow } = Design as any
+const { Stack, Text, Button, TableRowGroup, TableSwitchRow } = Design as any
 
 interface Settings {
 	/** Hide app messages that belong to people you've blocked. */
@@ -51,6 +53,98 @@ const settings = (): Settings => ({ ...DEFAULTS, ...(storage?.cache ?? {}) })
 const rel = () => (Stores as any).RelationshipStore
 const userStore = () => (Stores as any).UserStore
 const messageStore = () => (Stores as any).MessageStore
+const selectedChannelStore = () => (Stores as any).SelectedChannelStore
+
+// ---- Diagnostics: dump what app messages actually carry, to find the link ----
+
+function safe(v: unknown): string {
+	if (v == null) return String(v)
+	if (typeof v === 'string')
+		return v.length > 80
+			? `${JSON.stringify(v.slice(0, 80))}…`
+			: JSON.stringify(v)
+	if (typeof v !== 'object') return String(v)
+	try {
+		const s = JSON.stringify(v)
+		return s.length > 160 ? `${s.slice(0, 160)}…` : s
+	} catch {
+		return '[object]'
+	}
+}
+
+function dumpEmbed(e: any, i: number): string {
+	const a = e?.author
+	const f = e?.footer
+	const parts = [`  embed#${i} type=${e?.type ?? '-'}`]
+	if (a?.name) parts.push(`author.name=${safe(a.name)}`)
+	if (a?.url) parts.push(`author.url=${safe(a.url)}`)
+	if (a?.iconURL ?? a?.icon_url ?? a?.proxyIconURL)
+		parts.push(`author.icon=${safe(a.iconURL ?? a.icon_url ?? a.proxyIconURL)}`)
+	if (f?.text) parts.push(`footer=${safe(f.text)}`)
+	if (e?.url) parts.push(`url=${safe(e.url)}`)
+	if (e?.description) parts.push(`desc=${safe(e.description)}`)
+	if (Array.isArray(e?.fields) && e.fields.length)
+		parts.push(`fields=${e.fields.map((fl: any) => safe(fl?.name)).join(',')}`)
+	return parts.join(' ')
+}
+
+function dumpMessage(m: any, i: number): string {
+	const au = m?.author
+	const lines: string[] = []
+	lines.push(
+		`#${i} author=${safe(au?.username)} id=${au?.id} bot=${au?.bot} global=${safe(au?.globalName)}`,
+	)
+	lines.push(
+		`  webhookId=${m?.webhookId ?? m?.webhook_id ?? '-'} applicationId=${m?.applicationId ?? m?.application_id ?? '-'}`,
+	)
+	const im = m?.interactionMetadata ?? m?.interaction
+	lines.push(
+		`  interaction.user=${im?.user?.id ?? '-'} interaction.name=${safe(im?.name)}`,
+	)
+	const ref = m?.messageReference ?? m?.message_reference
+	if (ref)
+		lines.push(
+			`  reply ch=${ref.channel_id ?? ref.channelId} msg=${ref.message_id ?? ref.messageId}`,
+		)
+	if (m?.content) lines.push(`  content=${safe(m.content)}`)
+	const embeds = m?.embeds
+	if (Array.isArray(embeds))
+		for (let j = 0; j < embeds.length; j++) lines.push(dumpEmbed(embeds[j], j))
+	try {
+		lines.push(
+			`  keys=${Object.keys(m)
+				.filter(k => !['author', 'embeds', 'content'].includes(k))
+				.join(',')}`,
+		)
+	} catch {}
+	return lines.join('\n')
+}
+
+function scanLastChannel(): string {
+	try {
+		const chId = selectedChannelStore()?.getChannelId?.()
+		if (!chId)
+			return 'No channel open. Open the server channel first, then come back and scan.'
+		const msgs = messageStore()?.getMessages?.(chId)
+		const arr: any[] =
+			msgs?.toArray?.() ?? msgs?._array ?? (Array.isArray(msgs) ? msgs : [])
+		const app = arr.filter(isAppMessage)
+		if (!app.length)
+			return `Channel ${chId}: ${arr.length} messages loaded, 0 app/webhook messages found. Scroll the app messages into view, then scan again.`
+		const recent = app.slice(-12)
+		return [
+			`Channel ${chId}: ${app.length} app messages (showing last ${recent.length})`,
+			'Tell me which line identifies the blocked person, if any.',
+			'',
+			...recent.map(dumpMessage),
+		].join('\n')
+	} catch (e: any) {
+		return `Scan failed: ${e?.message ?? e}`
+	}
+}
+
+let lastReport = 'Open the server channel, come here, and tap "Scan".'
+const reportListeners = new Set<() => void>()
 
 /** Whether a message is one an app/bot/webhook produced (never a plain human post). */
 function isAppMessage(m: any): boolean {
@@ -183,6 +277,14 @@ export default plugin<{ jsonStorage: Settings }>({
 })
 
 function SettingsComponent({ api }: { api: any }) {
+	const [, bump] = useState(0)
+	useEffect(() => {
+		const fn = () => bump(n => n + 1)
+		reportListeners.add(fn)
+		return () => {
+			reportListeners.delete(fn)
+		}
+	}, [])
 	const s: Settings = { ...DEFAULTS, ...(api.jsonStorage.use?.() ?? {}) }
 	const set = (patch: Partial<Settings>) => {
 		api.jsonStorage.set({ ...s, ...patch }, true)
@@ -231,6 +333,45 @@ function SettingsComponent({ api }: { api: any }) {
 				<Text variant="text-xs/normal" color="text-muted">
 					Can't catch a repost with no link to the person and no matching name —
 					there's nothing on the message to tie it to a blocked user then.
+				</Text>
+
+				<TableRowGroup title="Diagnostics">
+					<Text
+						variant="text-sm/normal"
+						color="text-muted"
+						style={{ padding: 12 }}
+					>
+						If an app message still shows through, open that server channel,
+						scroll so the app message is on screen, come back here and tap Scan.
+						Then Copy and send me the dump — it shows what those messages carry
+						(embed author, footer, link…) so I can tie them to the blocked
+						person.
+					</Text>
+				</TableRowGroup>
+
+				<Button
+					text="Scan last channel for app messages"
+					variant="primary"
+					onPress={() => {
+						lastReport = scanLastChannel()
+						for (const fn of reportListeners) fn()
+					}}
+				/>
+				<Button
+					text="Copy report"
+					variant="secondary"
+					onPress={() => {
+						try {
+							Clipboard.setString(lastReport)
+						} catch {}
+					}}
+				/>
+				<Text
+					variant="text-xs/normal"
+					selectable
+					style={{ fontFamily: 'monospace' }}
+				>
+					{lastReport}
 				</Text>
 			</Stack>
 		</ScrollView>
