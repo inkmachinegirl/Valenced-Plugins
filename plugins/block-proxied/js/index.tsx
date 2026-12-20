@@ -30,7 +30,15 @@ import { softInstead as instead } from './patch'
  * person's reply to a blocked user is never touched.
  */
 
-const { Stack, Text, Button, TableRowGroup, TableSwitchRow } = Design
+const {
+	Stack,
+	Text,
+	Button,
+	TextInput,
+	TableRowGroup,
+	TableSwitchRow,
+	TableRow,
+} = Design
 
 interface Settings {
 	/** Hide app messages that belong to people you've blocked. */
@@ -39,12 +47,20 @@ interface Settings {
 	hideIgnored: boolean
 	/** Also match webhook/app messages by the blocked person's display name. */
 	matchByName: boolean
+	/**
+	 * Proxy / webhook display names to always hide. Some repost apps (PluralKit,
+	 * Tupperbox…) carry no link back to the real person — only the name they post
+	 * under. Any app/bot/webhook message whose author name contains one of these
+	 * (case-insensitive) is hidden.
+	 */
+	hiddenNames: string[]
 }
 
 const DEFAULTS: Settings = {
 	hideBlocked: true,
 	hideIgnored: true,
 	matchByName: false,
+	hiddenNames: [],
 }
 
 let storage: any
@@ -131,11 +147,16 @@ function scanLastChannel(): string {
 		const app = arr.filter(isAppMessage)
 		if (!app.length)
 			return `Channel ${chId}: ${arr.length} messages loaded, 0 app/webhook messages found. Scroll the app messages into view, then scan again.`
+		// Unique identities these app messages post under — the names to hide.
+		const identities = [...new Set(app.map(authorName).filter(Boolean))]
 		const recent = app.slice(-12)
 		return [
-			`Channel ${chId}: ${app.length} app messages (showing last ${recent.length})`,
-			'Tell me which line identifies the blocked person, if any.',
+			`Channel ${chId}: ${app.length} app messages`,
 			'',
+			`App identities seen (${identities.length}) — copy a name below into "Hide these app identities" to hide that person:`,
+			...identities.map(n => `  • ${n}`),
+			'',
+			'--- raw dump (last 12) ---',
 			...recent.map(dumpMessage),
 		].join('\n')
 	} catch (e: any) {
@@ -188,12 +209,38 @@ function nameSets() {
 	return nameCache
 }
 
+/** The display name an app/webhook message is posted under (the proxy identity). */
+function authorName(message: any): string {
+	return String(
+		message?.author?.username ??
+			message?.nick ??
+			message?.author?.globalName ??
+			'',
+	).trim()
+}
+
 /** 'blocked' | 'ignored' | null — whether an app message belongs to such a user. */
 function proxyVerdict(message: any): 'blocked' | 'ignored' | null {
 	if (!isAppMessage(message)) return null
+	const s = settings()
+
+	// 0. Manual list: hide any app identity whose name contains a listed string.
+	//    This is the only thing that works for repost apps that expose no user id.
+	const list = s.hiddenNames
+	if (Array.isArray(list) && list.length) {
+		const name = authorName(message).toLowerCase()
+		if (name) {
+			for (const raw of list) {
+				const needle = String(raw ?? '')
+					.trim()
+					.toLowerCase()
+				if (needle && name.includes(needle)) return 'blocked'
+			}
+		}
+	}
+
 	const r = rel()
 	if (!r) return null
-	const s = settings()
 	if (!s.hideBlocked && !s.hideIgnored) return null
 
 	const check = (id: string | undefined): 'blocked' | 'ignored' | null => {
@@ -283,6 +330,7 @@ export default plugin<{ jsonStorage: Settings }>({
 
 function SettingsComponent({ api }: { api: any }) {
 	const [, bump] = useState(0)
+	const [draft, setDraft] = useState('')
 	useEffect(() => {
 		const fn = () => bump(n => n + 1)
 		reportListeners.add(fn)
@@ -297,6 +345,21 @@ function SettingsComponent({ api }: { api: any }) {
 		try {
 			rel()?.emitChange?.()
 		} catch {}
+	}
+
+	const names = Array.isArray(s.hiddenNames) ? s.hiddenNames : []
+	const addName = () => {
+		const v = draft.trim()
+		if (!v) return
+		if (names.some(n => n.toLowerCase() === v.toLowerCase())) {
+			setDraft('')
+			return
+		}
+		set({ hiddenNames: [...names, v] })
+		setDraft('')
+	}
+	const removeName = (v: string) => {
+		set({ hiddenNames: names.filter(n => n !== v) })
 	}
 
 	return (
@@ -335,9 +398,53 @@ function SettingsComponent({ api }: { api: any }) {
 					/>
 				</TableRowGroup>
 
+				<Text variant="text-md/semibold">Hide these app identities</Text>
+				<Text variant="text-sm/normal" color="text-muted">
+					Some repost apps (PluralKit, Tupperbox…) carry no link to the real
+					person — only the name they post under. Add that name here and every
+					app/webhook message posted under it is hidden. Matching is
+					case-insensitive and "contains", so a short unique part of the name is
+					enough (e.g. "ILLUSIONARY"). Use Scan below to see the exact names.
+				</Text>
+				<Stack direction="horizontal" spacing={8}>
+					{TextInput ? (
+						<TextInput
+							placeholder="Proxy / webhook name to hide"
+							value={draft}
+							onChange={setDraft}
+							returnKeyType="done"
+							isClearable
+							style={{ flex: 1 }}
+						/>
+					) : null}
+					<Button text="Add" variant="primary" size="sm" onPress={addName} />
+				</Stack>
+				{names.length ? (
+					<TableRowGroup title={`Hidden (${names.length})`}>
+						{names.map(n => (
+							<TableRow
+								key={n}
+								label={n}
+								trailing={
+									<Button
+										text="Remove"
+										variant="destructive"
+										size="sm"
+										onPress={() => removeName(n)}
+									/>
+								}
+							/>
+						))}
+					</TableRowGroup>
+				) : (
+					<Text variant="text-xs/normal" color="text-muted">
+						No names added yet.
+					</Text>
+				)}
+
 				<Text variant="text-xs/normal" color="text-muted">
-					Can't catch a repost with no link to the person and no matching name —
-					there's nothing on the message to tie it to a blocked user then.
+					Still can't catch a repost that carries no user link and whose name
+					you haven't added here.
 				</Text>
 
 				<Text variant="text-md/semibold">Diagnostics</Text>
