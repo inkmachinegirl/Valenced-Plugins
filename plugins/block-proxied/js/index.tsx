@@ -1,0 +1,238 @@
+import { Design } from '@valenced/discord/design'
+import { Stores } from '@valenced/discord/flux'
+import { instead } from '@valenced/patcher'
+import { ScrollView } from 'react-native'
+
+/**
+ * Block Proxied Messages.
+ *
+ * Some servers run apps/bots/webhooks that repost (or "replace") people's
+ * messages. When someone you've blocked/ignored posts, Discord's own block
+ * doesn't catch the app's copy — because that message's author is the APP, not
+ * the blocked person — so you still see it.
+ *
+ * Discord decides whether to hide a message with
+ * RelationshipStore.isBlockedForMessage / isIgnoredForMessage (it checks
+ * message.author.id). We wrap those: if Discord already hides it, leave it; if
+ * not, and the message is an app/bot/webhook message that belongs to a blocked
+ * or ignored person, return true so Discord hides it exactly as it hides that
+ * person's own messages (follows your "show blocked messages" setting).
+ *
+ * How we tie an app message back to a person, in order:
+ *   1. interactionMetadata.user.id — the user who triggered the app/command.
+ *   2. messageReference — the author of the message it replies to.
+ *   3. (optional) display-name match — for webhook reposts that impersonate the
+ *      person and carry no user id. Off by default: a shared name could misfire.
+ *
+ * We only ever consider app/bot/webhook/interaction messages, so a normal
+ * person's reply to a blocked user is never touched.
+ */
+
+const { Stack, Text, TableRowGroup, TableSwitchRow } = Design as any
+
+interface Settings {
+	/** Hide app messages that belong to people you've blocked. */
+	hideBlocked: boolean
+	/** Hide app messages that belong to people you've ignored. */
+	hideIgnored: boolean
+	/** Also match webhook/app messages by the blocked person's display name. */
+	matchByName: boolean
+}
+
+const DEFAULTS: Settings = {
+	hideBlocked: true,
+	hideIgnored: true,
+	matchByName: false,
+}
+
+let storage: any
+const settings = (): Settings => ({ ...DEFAULTS, ...(storage?.cache ?? {}) })
+
+const rel = () => (Stores as any).RelationshipStore
+const userStore = () => (Stores as any).UserStore
+const messageStore = () => (Stores as any).MessageStore
+
+/** Whether a message is one an app/bot/webhook produced (never a plain human post). */
+function isAppMessage(m: any): boolean {
+	return !!(
+		m &&
+		(m.webhookId != null ||
+			m.webhook_id != null ||
+			m.applicationId != null ||
+			m.application_id != null ||
+			m.interactionMetadata != null ||
+			m.interaction != null ||
+			m.author?.bot)
+	)
+}
+
+/** Lowercased display names of blocked / ignored users, rebuilt at most every 15s. */
+let nameCache: {
+	at: number
+	blocked: Set<string>
+	ignored: Set<string>
+} | null = null
+function nameSets() {
+	const now = Date.now()
+	if (nameCache && now - nameCache.at < 15_000) return nameCache
+	const r = rel()
+	const us = userStore()
+	const build = (ids: string[] | undefined) => {
+		const set = new Set<string>()
+		for (const id of ids ?? []) {
+			const u = us?.getUser?.(id)
+			for (const n of [u?.username, u?.globalName, r?.getNickname?.(id)])
+				if (n) set.add(String(n).toLowerCase())
+		}
+		return set
+	}
+	nameCache = {
+		at: now,
+		blocked: build(r?.getBlockedIDs?.()),
+		ignored: build(r?.getIgnoredIDs?.()),
+	}
+	return nameCache
+}
+
+/** 'blocked' | 'ignored' | null — whether an app message belongs to such a user. */
+function proxyVerdict(message: any): 'blocked' | 'ignored' | null {
+	if (!isAppMessage(message)) return null
+	const r = rel()
+	if (!r) return null
+	const s = settings()
+	if (!s.hideBlocked && !s.hideIgnored) return null
+
+	const check = (id: string | undefined): 'blocked' | 'ignored' | null => {
+		if (!id) return null
+		if (s.hideBlocked && r.isBlocked?.(id)) return 'blocked'
+		if (s.hideIgnored && r.isIgnored?.(id)) return 'ignored'
+		return null
+	}
+
+	// 1. The user who triggered the app / ran the command.
+	const byTrigger = check(
+		message?.interactionMetadata?.user?.id ?? message?.interaction?.user?.id,
+	)
+	if (byTrigger) return byTrigger
+
+	// 2. The author of the message this one replies to.
+	const ref = message?.messageReference ?? message?.message_reference
+	const refChannel = ref?.channel_id ?? ref?.channelId
+	const refMessage = ref?.message_id ?? ref?.messageId
+	if (refChannel && refMessage) {
+		const original = messageStore()?.getMessage?.(refChannel, refMessage)
+		const byReply = check(original?.author?.id)
+		if (byReply) return byReply
+	}
+
+	// 3. Opt-in: the webhook/app display name equals a blocked person's name.
+	if (s.matchByName) {
+		const name = String(
+			message?.author?.username ?? message?.author?.globalName ?? '',
+		)
+			.trim()
+			.toLowerCase()
+		if (name) {
+			const sets = nameSets()
+			if (s.hideBlocked && sets.blocked.has(name)) return 'blocked'
+			if (s.hideIgnored && sets.ignored.has(name)) return 'ignored'
+		}
+	}
+
+	return null
+}
+
+export default plugin<{ jsonStorage: Settings }>({
+	jsonStorage: { load: true, default: DEFAULTS },
+	start({ cleanup, jsonStorage }) {
+		storage = jsonStorage
+
+		const r = rel()
+		for (const [method, kind] of [
+			['isBlockedForMessage', 'blocked'],
+			['isIgnoredForMessage', 'ignored'],
+		] as const) {
+			if (typeof r?.[method] !== 'function') continue
+			cleanup(
+				instead(r, method, function (this: unknown, args: any[], orig: any) {
+					const original = Reflect.apply(orig, this, args)
+					// Discord already hides it (or there's no message) — leave as is.
+					if (original) return original
+					try {
+						return proxyVerdict(args?.[0]) === kind
+					} catch {
+						return original
+					}
+				}),
+			)
+		}
+
+		// Re-evaluate messages already on screen, now and on unload.
+		try {
+			r?.emitChange?.()
+		} catch {}
+		cleanup(() => {
+			storage = undefined
+			nameCache = null
+			try {
+				rel()?.emitChange?.()
+			} catch {}
+		})
+	},
+	SettingsComponent,
+})
+
+function SettingsComponent({ api }: { api: any }) {
+	const s: Settings = { ...DEFAULTS, ...(api.jsonStorage.use?.() ?? {}) }
+	const set = (patch: Partial<Settings>) => {
+		api.jsonStorage.set({ ...s, ...patch }, true)
+		nameCache = null
+		try {
+			rel()?.emitChange?.()
+		} catch {}
+	}
+
+	return (
+		<ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16 }}>
+			<Stack spacing={16}>
+				<Text variant="text-md/semibold">Block Proxied Messages</Text>
+				<Text variant="text-sm/normal" color="text-muted">
+					Hides messages that apps, bots or webhooks post on behalf of people
+					you've blocked or ignored — so a blocked person can't reach you
+					through a server's repost/replace app. Hidden the same way Discord
+					hides a blocked user's own messages (it follows your "Show blocked
+					messages" setting). Normal people's messages are never touched.
+				</Text>
+
+				<TableRowGroup title="Hide app messages from">
+					<TableSwitchRow
+						label="Blocked users"
+						subLabel="App/bot/webhook messages triggered by, replying to, or (optionally) named after someone you blocked"
+						value={s.hideBlocked}
+						onValueChange={(hideBlocked: boolean) => set({ hideBlocked })}
+					/>
+					<TableSwitchRow
+						label="Ignored users"
+						subLabel="Same, for people you've ignored"
+						value={s.hideIgnored}
+						onValueChange={(hideIgnored: boolean) => set({ hideIgnored })}
+					/>
+				</TableRowGroup>
+
+				<TableRowGroup title="Extra matching">
+					<TableSwitchRow
+						label="Also match by display name"
+						subLabel="Catches webhook reposts that impersonate the person (their name & avatar) with no user ID attached. Off by default: if two people share a name, the other could be hidden too."
+						value={s.matchByName}
+						onValueChange={(matchByName: boolean) => set({ matchByName })}
+					/>
+				</TableRowGroup>
+
+				<Text variant="text-xs/normal" color="text-muted">
+					Can't catch a repost with no link to the person and no matching name —
+					there's nothing on the message to tie it to a blocked user then.
+				</Text>
+			</Stack>
+		</ScrollView>
+	)
+}
