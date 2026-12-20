@@ -1,0 +1,20 @@
+{
+	"format": 1,
+	"id": "dev.ketsuyumi.search-delete",
+	"name": "Search & Delete",
+	"description": "Find your own messages in a server that contain a word or phrase, then delete them all at once — no jumping to each one. Previews what it found first, deletes only your messages (or anyone's where you have Manage Messages), and paces deletes so it won't trip rate limits.",
+	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+	"icon": "TrashIcon",
+	"version": "1.0.0",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}

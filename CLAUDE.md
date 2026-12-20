@@ -39,6 +39,7 @@ Private plugins (folder → name):
 | `now-playing-status` | Now Playing Status | What the phone plays as your Discord status (LOCAL_ACTIVITY_UPDATE), with a monitor and controls; own native half listens to Media Bridge (falls back to Media Controls'). Credits bleelblep/kmmiio99o (GPL-3.0) |
 | `multi-select` | Multi Select | |
 | `read-all` | Read All Servers+ | |
+| `search-delete` | Search & Delete | Bulk-delete your own messages in the open server that contain a word/phrase, no jumping to each. Guild message search (`/guilds/{id}/messages/search`, client-side substring filter so tokenised search can't false-positive) → preview count → confirm → `MessageActionCreators.deleteMessage` one by one at 3–5s gaps (reuses multi-select's delete engine), self-only by default (or Manage Messages). Private: destructive bulk tool, never publish |
 | `skip-confirmations` | Skip Confirmations | |
 | `staff-tags` | Staff Tags+ | |
 
