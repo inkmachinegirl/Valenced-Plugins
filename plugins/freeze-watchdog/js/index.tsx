@@ -182,8 +182,9 @@ export default plugin<{ jsonStorage: Stored }>({
 		// ---- AppState: separate OS background-suspension from real freezes ----
 		let appState: string = AppState.currentState
 		let bgAt = 0
-		/** A background happened since the last heartbeat tick. */
-		let wentBgSinceTick = false
+		/** When the app last went to background / came back, for straddle checks. */
+		let lastBackgroundAt = 0
+		let lastResumeAt = 0
 
 		const sub = AppState.addEventListener('change', (state: string) => {
 			const now = Date.now()
@@ -196,9 +197,10 @@ export default plugin<{ jsonStorage: Stored }>({
 						appState: state,
 					})
 				bgAt = 0
+				lastResumeAt = now
 			} else {
 				if (!bgAt) bgAt = now
-				wentBgSinceTick = true
+				lastBackgroundAt = now
 				record({ kind: 'background', at: now, appState: state })
 			}
 			appState = state
@@ -213,18 +215,27 @@ export default plugin<{ jsonStorage: Stored }>({
 		let lastTick = Date.now()
 		const id = setInterval(() => {
 			const now = Date.now()
+			// The window this tick is measuring: from the previous tick until now.
+			const windowStart = lastTick
 			const drift = now - lastTick - TICK_MS
 			lastTick = now
 
 			const s = getSettings()
-			const bgDuringGap = wentBgSinceTick || appState !== 'active'
-			wentBgSinceTick = false
 
 			if (drift <= s.stallThresholdMs) return
 
-			if (bgDuringGap) {
-				// The gap spanned a background period — OS suspension, already
-				// captured by the background/resume lines. Not a freeze.
+			// A real foreground freeze is one where the WHOLE window was foreground.
+			// If a background or resume happened inside it (even one second ago, as
+			// when JS keeps running in a call and the gap straddles the resume), the
+			// lateness includes suspended/throttled time, not a true UI freeze.
+			const straddledBackground =
+				appState !== 'active' ||
+				bgAt !== 0 ||
+				lastBackgroundAt >= windowStart ||
+				lastResumeAt >= windowStart
+
+			if (straddledBackground) {
+				// OS suspension / resume gap — already shown by background/resume lines.
 				return
 			}
 
