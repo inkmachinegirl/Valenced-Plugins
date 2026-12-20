@@ -1,9 +1,9 @@
 import { Design } from '@valenced/discord/design'
 import { Stores } from '@valenced/discord/flux'
 import { Clipboard } from '@valenced/externals/react-native-clipboard'
-import { instead } from '@valenced/patcher'
 import { useEffect, useState } from 'react'
 import { ScrollView } from 'react-native'
+import { softInstead as instead } from './patch'
 
 /**
  * Block Proxied Messages.
@@ -241,30 +241,35 @@ export default plugin<{ jsonStorage: Settings }>({
 	start({ cleanup, jsonStorage }) {
 		storage = jsonStorage
 
-		const r = rel()
-		for (const [method, kind] of [
-			['isBlockedForMessage', 'blocked'],
-			['isIgnoredForMessage', 'ignored'],
-		] as const) {
-			if (typeof r?.[method] !== 'function') continue
-			cleanup(
-				instead(r, method, function (this: unknown, args: any[], orig: any) {
-					const original = Reflect.apply(orig, this, args)
-					// Discord already hides it (or there's no message) — leave as is.
-					if (original) return original
-					try {
-						return proxyVerdict(args?.[0]) === kind
-					} catch {
-						return original
-					}
-				}),
-			)
-		}
-
-		// Re-evaluate messages already on screen, now and on unload.
+		// Everything here is best-effort: a throw during the cold-boot sequence would make
+		// Valenced disable the plugin, so no failure is ever allowed to escape start().
 		try {
-			r?.emitChange?.()
+			const r = rel()
+			for (const [method, kind] of [
+				['isBlockedForMessage', 'blocked'],
+				['isIgnoredForMessage', 'ignored'],
+			] as const) {
+				if (typeof r?.[method] !== 'function') continue
+				cleanup(
+					instead(r, method, function (this: unknown, args: any[], orig: any) {
+						const original = Reflect.apply(orig, this, args)
+						// Discord already hides it (or there's no message) — leave as is.
+						if (original) return original
+						try {
+							return proxyVerdict(args?.[0]) === kind
+						} catch {
+							return original
+						}
+					}),
+				)
+			}
+
+			// Re-evaluate messages already on screen.
+			try {
+				r?.emitChange?.()
+			} catch {}
 		} catch {}
+
 		cleanup(() => {
 			storage = undefined
 			nameCache = null

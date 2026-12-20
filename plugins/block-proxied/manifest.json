@@ -5,7 +5,7 @@
 	"description": "Hide messages that apps/bots/webhooks post on behalf of people you've blocked or ignored. Matches the triggering user (interaction), the replied-to user, and optionally the display name, then hides the message the same way Discord hides a blocked user's.",
 	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
 	"icon": "EyeSlashIcon",
-	"version": "0.2.1",
+	"version": "0.2.2",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
