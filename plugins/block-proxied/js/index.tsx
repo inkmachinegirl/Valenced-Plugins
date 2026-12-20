@@ -406,19 +406,20 @@ function SettingsComponent({ api }: { api: any }) {
 					case-insensitive and "contains", so a short unique part of the name is
 					enough (e.g. "ILLUSIONARY"). Use Scan below to see the exact names.
 				</Text>
-				<Stack direction="horizontal" spacing={8}>
-					{TextInput ? (
-						<TextInput
-							placeholder="Proxy / webhook name to hide"
-							value={draft}
-							onChange={setDraft}
-							returnKeyType="done"
-							isClearable
-							style={{ flex: 1 }}
-						/>
-					) : null}
-					<Button text="Add" variant="primary" size="sm" onPress={addName} />
-				</Stack>
+				{TextInput ? (
+					<TextInput
+						placeholder="Paste or type the name to hide"
+						value={draft}
+						onChange={setDraft}
+						returnKeyType="done"
+						isClearable
+					/>
+				) : null}
+				<Button
+					text={draft.trim() ? `Add "${draft.trim()}"` : 'Add name'}
+					variant="primary"
+					onPress={addName}
+				/>
 				{names.length ? (
 					<TableRowGroup title={`Hidden (${names.length})`}>
 						{names.map(n => (
