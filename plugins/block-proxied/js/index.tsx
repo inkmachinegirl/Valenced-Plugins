@@ -30,7 +30,7 @@ import { softInstead as instead } from './patch'
  * person's reply to a blocked user is never touched.
  */
 
-const { Stack, Text, Button, TableRowGroup, TableSwitchRow } = Design as any
+const { Stack, Text, Button, TableRowGroup, TableSwitchRow } = Design
 
 interface Settings {
 	/** Hide app messages that belong to people you've blocked. */
