@@ -5,7 +5,7 @@
 	"description": "Diagnostic + recovery: a heartbeat watches the JS thread and records how long Discord freezes (telling a real foreground freeze apart from the OS suspending the app in the background), logs fatal JS errors, keeps the log across restarts, and gives you a one-tap Reload with an optional auto-reload after a long freeze.",
 	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
 	"icon": "ClockIcon",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"

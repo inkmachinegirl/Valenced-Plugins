@@ -89,7 +89,19 @@ const PERSIST_MAX = 60
 const ACTION_RING_MAX = 15
 
 let events: Entry[] = []
-const actionRing: { type: string; at: number }[] = []
+// Zero-allocation circular buffer of recent Flux action types. Flux fires hundreds of times a
+// second, so allocating an object per event churns the GC; parallel fixed arrays we overwrite in
+// place allocate nothing on the hot path (the strings are built only when a freeze is reported).
+const ringType: (string | undefined)[] = new Array(ACTION_RING_MAX)
+const ringAt: number[] = new Array(ACTION_RING_MAX)
+let ringPos = 0
+let ringLen = 0
+function pushAction(type: string, at: number) {
+	ringType[ringPos] = type
+	ringAt[ringPos] = at
+	ringPos = (ringPos + 1) % ACTION_RING_MAX
+	if (ringLen < ACTION_RING_MAX) ringLen++
+}
 const listeners = new Set<() => void>()
 
 /** Wired up in start(); no-ops until then so module load is side-effect free. */
@@ -117,10 +129,15 @@ function record(entry: Entry, save = true) {
 }
 
 function recentActionsStr(): string {
+	if (!ringLen) return '(none)'
 	const now = Date.now()
-	return (
-		actionRing.map(a => `${a.type}(-${now - a.at}ms)`).join(', ') || '(none)'
-	)
+	const parts: string[] = []
+	const start = (ringPos - ringLen + ACTION_RING_MAX) % ACTION_RING_MAX
+	for (let i = 0; i < ringLen; i++) {
+		const idx = (start + i) % ACTION_RING_MAX
+		parts.push(`${ringType[idx]}(-${now - ringAt[idx]}ms)`)
+	}
+	return parts.join(', ')
 }
 
 function reload() {
@@ -269,8 +286,7 @@ export default plugin<{ jsonStorage: Stored }>({
 				try {
 					const type = payload?.type
 					if (typeof type === 'string' && getSettings().logFluxBeforeFreeze) {
-						actionRing.push({ type, at: Date.now() })
-						if (actionRing.length > ACTION_RING_MAX) actionRing.shift()
+						pushAction(type, Date.now())
 					}
 				} catch {}
 				return payload
