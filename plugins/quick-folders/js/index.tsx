@@ -9,7 +9,7 @@ import { lookupGeneratedIconComponent } from '@valenced/utils/discord'
 import { useState } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 import { textColor } from './color'
-import { findFolderSaver, findModule, folderSaveDiag } from './find'
+import { findModule } from './find'
 import {
 	canSave,
 	folderOf,
@@ -417,9 +417,7 @@ function SettingsPage() {
 					<TableRow
 						label="Folder saving"
 						subLabel={
-							canSave()
-								? 'Ready'
-								: `Not found (open the server list once). This build: ${folderSaveDiag()}`
+							canSave() ? 'Ready' : 'Not found yet (open the server list once)'
 						}
 					/>
 					<TableRow label="Folders" subLabel={`${folders().length}`} />
@@ -477,7 +475,16 @@ export default plugin({
 					),
 				)
 			}),
-			findFolderSaver(fn => setSaver(fn)),
+			findModule(
+				'actions/UserSettingsActionCreators.tsx',
+				['saveGuildFolders'],
+				(mod: any) => {
+					const host =
+						typeof mod?.saveGuildFolders === 'function' ? mod : mod?.default
+					if (typeof host?.saveGuildFolders === 'function')
+						setSaver(list => host.saveGuildFolders(list))
+				},
+			),
 			findModule(SHEET, [TARGET], (mod: any) => {
 				if (typeof mod?.[TARGET] !== 'function') return
 				cleanup(

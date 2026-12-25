@@ -16,6 +16,8 @@ export interface Settings {
 	clean: boolean
 	cleanHidesTiles: boolean
 	cleanHidesControls: boolean
+	/** No dark edge behind the call's top buttons while a stream is focused. */
+	hideShade: boolean
 }
 export const DEFAULTS: Settings = {
 	autoWatch: true,
@@ -27,6 +29,7 @@ export const DEFAULTS: Settings = {
 	clean: false,
 	cleanHidesTiles: true,
 	cleanHidesControls: true,
+	hideShade: false,
 }
 let storage: any
 export const bindStorage = (s: any) => {
