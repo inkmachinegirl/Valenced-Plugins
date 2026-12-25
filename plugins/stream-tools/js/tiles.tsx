@@ -4,6 +4,7 @@ import { after, instead } from '@valenced/patcher'
 import { cloneElement, isValidElement, useEffect, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { findModule } from './find'
+import { withoutShade } from './shade'
 import {
 	focus,
 	focusedId,
@@ -18,8 +19,8 @@ import {
 	streams,
 	toggleMute,
 	useSettings,
-	volumeOf,
 	voiceChannelId,
+	volumeOf,
 	watch,
 } from './state'
 
@@ -37,6 +38,7 @@ import {
 export const tileStatus = {
 	cards: false,
 	overlays: false,
+	header: false,
 	controls: [] as string[],
 }
 
@@ -339,6 +341,32 @@ export function patchTiles(): () => void {
 			},
 		),
 	)
+	undo.push(
+		findModule(
+			'modules/voice_panel/native/header/VoicePanelHeader.tsx',
+			[],
+			(mod: any) => {
+				const host = hostOf(mod)
+				if (!host) return
+				tileStatus.header = true
+				undo.push(
+					instead(
+						host[0],
+						host[1],
+						function (this: unknown, args: any[], orig: any) {
+							const s = useSettings()
+							const out = orig.apply(this, args)
+							try {
+								if (s.hideShade && isStreamKey(focusedId()))
+									return withoutShade(out)
+							} catch {}
+							return out
+						},
+					),
+				)
+			},
+		),
+	)
 	const tried = new Set<string>()
 	const controls = (path: string, mod: any) => {
 		if (!mod || tried.has(path)) return
@@ -392,6 +420,7 @@ export function patchTiles(): () => void {
 			} catch {}
 		tileStatus.cards = false
 		tileStatus.overlays = false
+		tileStatus.header = false
 		tileStatus.controls = []
 	}
 }

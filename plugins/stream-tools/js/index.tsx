@@ -3,14 +3,9 @@ import { afterJSX } from '@valenced/react/jsx-runtime'
 import { createElement, Fragment } from 'react'
 import { ScrollView } from 'react-native'
 import { autoStatus, startAuto } from './auto'
-import {
-	bindStorage,
-	DEFAULTS,
-	type Settings,
-	save,
-	useSettings,
-} from './state'
+import { bindStorage, DEFAULTS, save, useSettings } from './state'
 import { installExitPill, patchTiles, tileStatus } from './tiles'
+import type { Settings } from './state'
 
 type Key = keyof Settings
 const ROWS: Array<[Key, string, string]> = [
@@ -54,6 +49,11 @@ const ROWS: Array<[Key, string, string]> = [
 		'cleanHidesControls',
 		'Clean view hides call controls',
 		'The mute / camera / hang-up bar',
+	],
+	[
+		'hideShade',
+		'Hide the dark top edge',
+		"Removes Discord's shade over the top of a focused stream (the buttons there get harder to see on bright streams)",
 	],
 ]
 
@@ -102,6 +102,7 @@ function SettingsPage() {
 							'clean',
 							'cleanHidesTiles',
 							'cleanHidesControls',
+							'hideShade',
 						] as Key[]
 					).map(k => (
 						<SwitchRow key={k} k={k} Row={TableSwitchRow} />
@@ -118,6 +119,12 @@ function SettingsPage() {
 						label="Tile overlays"
 						subLabel={
 							tileStatus.overlays ? 'Hooked' : 'Not found yet (join a call)'
+						}
+					/>
+					<TableRow
+						label="Top edge"
+						subLabel={
+							tileStatus.header ? 'Hooked' : 'Not found yet (join a call)'
 						}
 					/>
 					<TableRow

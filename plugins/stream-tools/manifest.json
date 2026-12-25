@@ -9,7 +9,7 @@
 		"bleelblep (call tile components, Pronouns, GPL-3.0)"
 	],
 	"icon": "ScreenIcon",
-	"version": "1.0.2",
+	"version": "1.0.3",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
