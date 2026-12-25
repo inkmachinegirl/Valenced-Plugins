@@ -1,4 +1,6 @@
 import { Stores } from '@valenced/discord/flux'
+import { lookupModule } from '@valenced/modules/finders'
+import { withProps } from '@valenced/modules/finders/filters'
 
 /**
  * Server folders, read and saved the way Discord's own drag-to-reorder does it.
@@ -29,7 +31,41 @@ let saver: ((folders: Entry[]) => unknown) | undefined
 export const setSaver = (fn: typeof saver) => {
 	saver = fn
 }
-export const canSave = () => !!saver
+
+/**
+ * Discord loads the module with `saveGuildFolders` only when something needs it, so it is often not
+ * there yet. This is the writer it saves through, which is loaded early.
+ */
+function settingsWriter(): any {
+	for (const name of ['PreloadedUserSettingsActionCreators', 'updateAsync']) {
+		try {
+			const [mod] = lookupModule((withProps as any)(name), {
+				initialize: false,
+			} as any) as unknown as [any?]
+			const w = mod?.PreloadedUserSettingsActionCreators ?? mod
+			if (typeof w?.updateAsync === 'function') return w
+		} catch {}
+	}
+	return undefined
+}
+
+export const canSave = () => !!saver || !!settingsWriter()
+
+/** UserSettingsDelay.FREQUENT_USER_ACTION, what saveGuildFolders passes. */
+const SAVE_DELAY = 10
+
+/** [list] as saveGuildFolders writes it (Discord 360.7). [before] is what is saved now. */
+export function toProto(list: Entry[], before?: any[]) {
+	const sample = before?.find(f => f?.guildIds?.length)?.guildIds[0]
+	const asId = (id: string) => (typeof sample === 'bigint' ? BigInt(id) : id)
+	return list.map(e => {
+		const out: any = { guildIds: e.guildIds.map(asId) }
+		if (e.folderId != null) out.id = { value: String(e.folderId) }
+		if (e.folderColor != null) out.color = { value: String(e.folderColor) }
+		if (e.folderName) out.name = { value: String(e.folderName) }
+		return out
+	})
+}
 
 const S = () => Stores as any
 
@@ -93,8 +129,19 @@ function take(list: Entry[], guildId: string): { list: Entry[]; at: number } {
 }
 
 async function save(list: Entry[]) {
-	if (!saver) throw new Error("Couldn't find Discord's folder saving")
-	await saver(list)
+	if (saver) {
+		await saver(list)
+		return
+	}
+	const writer = settingsWriter()
+	if (!writer) throw new Error("Couldn't find Discord's folder saving")
+	await writer.updateAsync(
+		'guildFolders',
+		(saved: any) => {
+			saved.folders = toProto(list, saved.folders)
+		},
+		SAVE_DELAY,
+	)
 }
 
 /** Moves [guildId] to the end of folder [folderId]. */

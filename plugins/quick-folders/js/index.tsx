@@ -417,7 +417,9 @@ function SettingsPage() {
 					<TableRow
 						label="Folder saving"
 						subLabel={
-							canSave() ? 'Ready' : 'Not found yet (open the server list once)'
+							canSave()
+								? 'Ready'
+								: 'Not found yet (move a server by hand once, then try again)'
 						}
 					/>
 					<TableRow label="Folders" subLabel={`${folders().length}`} />
