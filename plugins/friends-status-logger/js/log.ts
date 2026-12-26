@@ -32,6 +32,10 @@ export interface Settings {
 	songs: boolean
 	devices: boolean
 	notify: boolean
+	/** Log only the friends in [chosen], not everyone. */
+	onlyChosen: boolean
+	/** User ids. */
+	chosen: string[]
 }
 export const DEFAULTS: Settings = {
 	status: true,
@@ -40,6 +44,8 @@ export const DEFAULTS: Settings = {
 	songs: false,
 	devices: true,
 	notify: false,
+	onlyChosen: false,
+	chosen: [],
 }
 
 const MAX = 3000
@@ -124,6 +130,22 @@ export function nameOf(id: string): string {
 	}
 }
 
+/** Your friends, by name. */
+export function friends(): Array<{ id: string; name: string; search: string }> {
+	try {
+		const ids: string[] = S().RelationshipStore?.getFriendIDs?.() ?? []
+		return [...ids]
+			.map(id => {
+				const name = nameOf(id)
+				const username = S().UserStore?.getUser?.(id)?.username ?? ''
+				return { id, name, search: `${name} ${username} ${id}`.toLowerCase() }
+			})
+			.sort((a, b) => a.name.localeCompare(b.name))
+	} catch {
+		return []
+	}
+}
+
 const norm = (s: unknown) => (s === 'invisible' ? 'offline' : typeof s === 'string' ? s : 'offline')
 
 function customOf(acts: Activity[]): string {
@@ -188,6 +210,11 @@ export function handleUpdate(update: any): boolean {
 		return false
 	}
 	const s = read()
+	if (s.onlyChosen && !s.chosen.includes(id)) {
+		// Not kept up to date while skipped, so choosing them later starts from what Discord knows.
+		known.delete(id)
+		return false
+	}
 	const prev = known.get(id) ?? fromStores(id, s.songs)
 	const acts: Activity[] = Array.isArray(update.activities) ? update.activities : []
 	const status = norm(update.status)

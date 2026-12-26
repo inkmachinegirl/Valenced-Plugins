@@ -11,6 +11,7 @@ import {
 	clearLog,
 	DEFAULTS,
 	type Entry,
+	friends,
 	getEntries,
 	type Kind,
 	type Settings,
@@ -102,6 +103,70 @@ function JumpButton({ label, onPress }: { label: string; onPress: () => void }) 
 
 const DOT: Record<Kind, string> = { status: '●', custom: '💬', activity: '🎮' }
 
+/** Rows drawn at once; searching reaches the rest. */
+const PICKER_MAX = 40
+
+/** Choose the friends to log: chosen ones first, search for the others. */
+function FriendPicker({ chosen, onChange }: { chosen: string[]; onChange: (ids: string[]) => void }) {
+	const { Text, TextInput } = Design as any
+	const [query, setQuery] = useState('')
+	const all = useMemo(friends, [])
+	const q = query.trim().toLowerCase()
+	const found = all.filter(f => !q || f.search.includes(q))
+	const picked = new Set(chosen)
+	const rows = [...found.filter(f => picked.has(f.id)), ...found.filter(f => !picked.has(f.id))]
+	const count = all.filter(f => picked.has(f.id)).length
+	return (
+		<View style={{ gap: 8 }}>
+			<Text variant="text-sm/medium" color="text-muted">
+				{count ? `${count} chosen. Tap a friend to add or remove them.` : 'Nobody chosen yet, so nothing is logged. Tap a friend to add them.'}
+			</Text>
+			<TextInput placeholder="Search your friends" value={query} onChange={setQuery} isClearable />
+			{rows.slice(0, PICKER_MAX).map(f => {
+				const on = picked.has(f.id)
+				const avatar = avatarOf(f.id)
+				return (
+					<Pressable
+						key={f.id}
+						accessibilityRole="checkbox"
+						accessibilityState={{ checked: on }}
+						accessibilityLabel={f.name}
+						onPress={() => onChange(on ? chosen.filter(id => id !== f.id) : [...chosen, f.id])}
+						style={{
+							flexDirection: 'row',
+							alignItems: 'center',
+							gap: 12,
+							padding: 8,
+							borderRadius: 12,
+							backgroundColor: on ? 'rgba(88,101,242,0.25)' : 'transparent',
+						}}
+					>
+						{avatar ? (
+							<Image source={{ uri: avatar }} style={{ width: 32, height: 32, borderRadius: 16 }} />
+						) : (
+							<View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(127,127,127,0.25)' }} />
+						)}
+						<Text variant="text-md/medium" numberOfLines={1} style={{ flex: 1 }}>
+							{f.name}
+						</Text>
+						{on ? <Text variant="text-md/semibold">✓</Text> : null}
+					</Pressable>
+				)
+			})}
+			{rows.length > PICKER_MAX ? (
+				<Text variant="text-sm/medium" color="text-muted">
+					{`${rows.length - PICKER_MAX} more. Search to find them.`}
+				</Text>
+			) : null}
+			{rows.length ? null : (
+				<Text variant="text-sm/medium" color="text-muted">
+					No friends found.
+				</Text>
+			)}
+		</View>
+	)
+}
+
 function Options() {
 	const { TableRowGroup, TableSwitchRow } = Design as any
 	const s: Settings = { ...DEFAULTS, ...(storage?.use?.() ?? {}) }
@@ -118,8 +183,10 @@ function Options() {
 					<TableSwitchRow label="Games, Spotify and streams" subLabel="Starting and stopping" value={s.activity} onValueChange={(activity: boolean) => set({ activity })} />
 					<TableSwitchRow label="Every Spotify song" subLabel="Each new song, not only starting Spotify" value={s.songs} onValueChange={(songs: boolean) => set({ songs })} />
 					<TableSwitchRow label="Pop-up for each change" value={s.notify} onValueChange={(notify: boolean) => set({ notify })} />
+					<TableSwitchRow label="Only chosen friends" subLabel="Log the friends you pick below, not everyone" value={s.onlyChosen} onValueChange={(onlyChosen: boolean) => set({ onlyChosen })} />
 				</TableRowGroup>
 			) : null}
+			{open && s.onlyChosen ? <FriendPicker chosen={s.chosen} onChange={chosen => set({ chosen })} /> : null}
 		</View>
 	)
 }
