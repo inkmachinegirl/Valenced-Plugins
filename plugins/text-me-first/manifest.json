@@ -5,7 +5,7 @@
 	"description": "Always the one texting first? This locks the message box in that DM until they text you, and in DMs that went quiet hours or days ago. It keeps checking who starts your chats and whether they reply. Choose how strict it is and who it applies to.",
 	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
 	"icon": "LockIcon",
-	"version": "1.1.0",
+	"version": "1.1.1",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
