@@ -1,0 +1,20 @@
+{
+	"format": 1,
+	"id": "dev.ketsuyumi.text-me-first",
+	"name": "Text Me First",
+	"description": "Always the one texting first? This locks the message box in that DM until they text you. It keeps checking who starts your chats and whether they reply. Choose how strict it is and who it applies to.",
+	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+	"icon": "LockIcon",
+	"version": "1.0.0",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}
