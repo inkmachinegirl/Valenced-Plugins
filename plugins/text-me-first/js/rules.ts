@@ -5,6 +5,10 @@ export interface Settings {
 	starts: number
 	/** Lock after this many of your messages in a row without a reply (0: never). */
 	unanswered: number
+	/** Lock once nobody has written for this many hours (0: never). */
+	staleHours: number
+	/** ...but not when they wrote last, so you can still answer. */
+	staleKeepTheirs: boolean
 	/** Hours of silence before the next message counts as starting a new chat. */
 	quietHours: number
 	/** Show "Text anyway" on a locked chat. */
@@ -18,6 +22,8 @@ export interface Settings {
 export const DEFAULTS: Settings = {
 	starts: 3,
 	unanswered: 5,
+	staleHours: 72,
+	staleKeepTheirs: false,
 	quietHours: 8,
 	allowUnlock: true,
 	onlyChosen: false,
@@ -77,7 +83,9 @@ export function count(
 }
 
 export type Lock =
-	{ why: 'starts'; n: number } | { why: 'unanswered'; n: number }
+	| { why: 'starts'; n: number }
+	| { why: 'unanswered'; n: number }
+	| { why: 'stale'; n: number }
 
 /** Why the chat should be locked right now, if it should. */
 export function lockOf(
@@ -97,7 +105,28 @@ export function lockOf(
 		!rec.starts.slice(-s.starts).includes('t')
 	)
 		return { why: 'starts', n: s.starts }
-	return undefined
+	if (s.staleKeepTheirs && rec.run === 0) return undefined
+	return staleOf(rec.last, s, now)
+}
+
+/** The lock for a chat whose newest message is [last], if that is too long ago. n is in hours. */
+export function staleOf(
+	last: string | undefined | null,
+	s: Settings,
+	now: number,
+): Lock | undefined {
+	if (!s.staleHours || !last || !/^[1-9]\d*$/.test(last)) return undefined
+	const hours = (now - timeOf(last)) / 3600000
+	return hours >= s.staleHours
+		? { why: 'stale', n: Math.floor(hours) }
+		: undefined
+}
+
+/** "14 hours", "1 day", "12 days". */
+export function span(hours: number): string {
+	const [n, unit] =
+		hours < 24 ? [hours, 'hour'] : [Math.floor(hours / 24), 'day']
+	return `${n} ${unit}${n === 1 ? '' : 's'}`
 }
 
 export const applies = (s: Settings, userId: string) =>
