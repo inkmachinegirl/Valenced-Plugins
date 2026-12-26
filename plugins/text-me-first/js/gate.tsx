@@ -37,6 +37,31 @@ const lastMessageOf = (channelId: string): string | undefined =>
 	S().ReadStateStore?.lastMessageId?.(channelId) ??
 	S().ChannelStore?.getChannel?.(channelId)?.lastMessageId
 
+const isEditing = (channelId: string): boolean =>
+	!!S().EditMessageStore?.isEditingAny?.(channelId)
+
+/**
+ * Whether one of your messages here is being edited. That happens in the same text field, so it has
+ * to be there for it. Read while drawing: Discord fills the field in right after the draw that an
+ * edit causes, so the field must come back in that same one.
+ */
+function useEditing(channelId: string): boolean {
+	const [, redraw] = useState(0)
+	useEffect(() => {
+		const store = S().EditMessageStore
+		let was = isEditing(channelId)
+		const onChange = () => {
+			const is = isEditing(channelId)
+			if (is === was) return
+			was = is
+			redraw(n => n + 1)
+		}
+		store?.addChangeListener?.(onChange)
+		return () => store?.removeChangeListener?.(onChange)
+	}, [channelId])
+	return isEditing(channelId)
+}
+
 function useLock(
 	channelId: string,
 	userId: string,
@@ -152,8 +177,9 @@ function Gate({
 }) {
 	const s = useSettings()
 	const lock = useLock(channelId, userId, s)
+	const editing = useEditing(channelId)
 	const [, redraw] = useState(0)
-	if (!lock || !applies(s, userId)) return children
+	if (!lock || editing || !applies(s, userId)) return children
 	const bar = (
 		<Bar
 			lock={lock}
