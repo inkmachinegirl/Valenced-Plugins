@@ -9,7 +9,7 @@ import type { Settings } from './rules'
 
 /**
  * Text Me First: in one-to-one DMs, locks the message box when you're always the one starting the
- * chat, or keep writing without a reply, until they write.
+ * chat, keep writing without a reply, or the chat went quiet, until they write.
  */
 
 const S = () => Stores as any
@@ -158,8 +158,8 @@ function SettingsPage() {
 		>
 			<Stack spacing={24}>
 				<Text variant="text-md/normal">
-					Locks the message box in a DM when it's always you texting first. It
-					opens again when they text you.
+					Locks the message box in a DM when it's always you texting first, or
+					when the chat has gone quiet. It opens again when they text you.
 				</Text>
 				<TableRadioGroup
 					title="They don't text first"
@@ -189,6 +189,25 @@ function SettingsPage() {
 					<TableRadioRow label="Never" value="0" />
 				</TableRadioGroup>
 				<TableRadioGroup
+					title="The chat went quiet"
+					value={String(s.staleHours)}
+					defaultValue={String(s.staleHours)}
+					onChange={(v: string) => set({ staleHours: Number(v) })}
+				>
+					<TableRadioRow
+						label="Lock after 12 hours"
+						subLabel="Counts from the last message, also in chats from before you installed this"
+						value="12"
+					/>
+					<TableRadioRow label="After 1 day" value="24" />
+					<TableRadioRow label="After 2 days" value="48" />
+					<TableRadioRow label="After 3 days" value="72" />
+					<TableRadioRow label="After 1 week" value="168" />
+					<TableRadioRow label="After 2 weeks" value="336" />
+					<TableRadioRow label="After 30 days" value="720" />
+					<TableRadioRow label="Never" value="0" />
+				</TableRadioGroup>
+				<TableRadioGroup
 					title="A new chat starts after"
 					value={String(s.quietHours)}
 					defaultValue={String(s.quietHours)}
@@ -200,6 +219,14 @@ function SettingsPage() {
 					<TableRadioRow label="24 quiet hours" value="24" />
 				</TableRadioGroup>
 				<TableRowGroup title="Options">
+					<TableSwitchRow
+						label="Keep quiet chats open if they wrote last"
+						subLabel="So you can still answer someone you forgot to reply to"
+						value={s.staleKeepTheirs}
+						onValueChange={(staleKeepTheirs: boolean) =>
+							set({ staleKeepTheirs })
+						}
+					/>
 					<TableSwitchRow
 						label="Show “Text anyway”"
 						subLabel="Opens a locked chat for 15 minutes, after a second tap"

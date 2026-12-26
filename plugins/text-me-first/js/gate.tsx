@@ -12,7 +12,7 @@ import { View } from 'react-native'
 import { surfaceColor } from './color'
 import { findModule } from './find'
 import { newestId, recordOf, sync } from './history'
-import { applies, lockOf } from './rules'
+import { applies, lockOf, span, staleOf } from './rules'
 import type { Lock, Settings } from './rules'
 
 const S = () => Stores as any
@@ -31,6 +31,11 @@ function nameOf(id: string): string {
 		'them'
 	)
 }
+
+/** The newest message Discord knows of in the chat, whether or not its messages are loaded. */
+const lastMessageOf = (channelId: string): string | undefined =>
+	S().ReadStateStore?.lastMessageId?.(channelId) ??
+	S().ChannelStore?.getChannel?.(channelId)?.lastMessageId
 
 function useLock(
 	channelId: string,
@@ -65,9 +70,13 @@ function useLock(
 			clearInterval(timer)
 		}
 	}, [channelId, userId, s.quietHours])
-	// Until the count is known to be up to date, the chat stays open.
-	if (synced.current !== key) return undefined
 	if ((passes.get(channelId) ?? 0) > Date.now()) return undefined
+	// Until the count is known to be up to date, the chat stays open, unless Discord's own
+	// last-message time already says it is too old (who wrote last isn't known yet).
+	if (synced.current !== key)
+		return s.staleKeepTheirs
+			? undefined
+			: staleOf(lastMessageOf(channelId), s, Date.now())
 	return lockOf(recordOf(channelId), s, Date.now())
 }
 
@@ -90,9 +99,11 @@ function Bar({
 	const why =
 		lock.why === 'unanswered'
 			? `You sent ${lock.n} messages with no reply.`
-			: lock.n === 1
-				? 'You started the last chat.'
-				: `You started the last ${lock.n} chats.`
+			: lock.why === 'stale'
+				? `Nobody has written here for ${span(lock.n)}.`
+				: lock.n === 1
+					? 'You started the last chat.'
+					: `You started the last ${lock.n} chats.`
 	return (
 		<View
 			style={{
