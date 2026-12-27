@@ -1284,17 +1284,30 @@
     },
     "dev.ketsuyumi.friends-status-logger": {
       "name": "Friends Status Logger",
-      "description": "A log of your friends' status changes: online, idle, do not disturb and offline (with the device), custom statuses, and games, Spotify and streams starting and stopping. Search it, filter it, and get a pop-up if you like.",
+      "description": "A log of your friends' status changes: online, idle, do not disturb and offline (with the device), custom statuses, and games, Spotify and streams starting and stopping. Log everyone or only the friends you choose, search it, filter it, and get a pop-up if you like.",
       "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
       "icon": "ClockIcon",
       "channels": {
-        "latest": "1.0.0"
+        "latest": "1.1.0"
       },
       "versions": {
         "1.0.0": {
           "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.friends-status-logger@1.0.0.zip",
           "sha256": "a541c9b0b6da5393f55e3f1f40b5c9040eff788c77bb780b5e15d4e5a2b7ce91",
           "size": 4705,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.1.0": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.friends-status-logger@1.1.0.zip",
+          "sha256": "ff988698ed0527b1613a79f6953ebd1ffe280193ad2ecd78446438050bbadc00",
+          "size": 5342,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
@@ -2517,7 +2530,7 @@
       "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
       "icon": "FolderIcon",
       "channels": {
-        "latest": "1.2.0"
+        "latest": "1.2.2"
       },
       "versions": {
         "1.0.0": {
@@ -2563,6 +2576,19 @@
           "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.quick-folders@1.2.0.zip",
           "sha256": "6d56ff2499c432758980808765577ddcb0ef60e59259313fa5afb8a286e23ca9",
           "size": 4710,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.2.2": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.quick-folders@1.2.2.zip",
+          "sha256": "c19893bd2635e319577d31684dcbddd97ec675dc1345ced9cdec6451279d52cd",
+          "size": 4950,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
@@ -3487,7 +3513,7 @@
       ],
       "icon": "ScreenIcon",
       "channels": {
-        "latest": "1.0.2"
+        "latest": "1.0.3"
       },
       "versions": {
         "1.0.0": {
@@ -3520,6 +3546,19 @@
           "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.stream-tools@1.0.2.zip",
           "sha256": "b2c04d6ccd2a73e2e1303ef1224447bdf67ef2e070aa52a705d2bce58469d869",
           "size": 6014,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.0.3": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.stream-tools@1.0.3.zip",
+          "sha256": "86c74d4a0ede9171947b2062f9aff4fd4ebf000a8e70144db19c961d767d071c",
+          "size": 6309,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
