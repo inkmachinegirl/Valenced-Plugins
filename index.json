@@ -3555,6 +3555,30 @@
         }
       }
     },
+    "dev.ketsuyumi.text-me-first": {
+      "name": "Text Me First",
+      "description": "Always the one texting first? This locks the message box in that DM until they text you, and in DMs that went quiet hours or days ago. It keeps checking who starts your chats and whether they reply. Choose how strict it is and who it applies to.",
+      "author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+      "icon": "LockIcon",
+      "channels": {
+        "latest": "1.1.1"
+      },
+      "versions": {
+        "1.1.1": {
+          "url": "https://inkmachinegirl.github.io/Valenced-Plugins/pool/dev.ketsuyumi.text-me-first@1.1.1.zip",
+          "sha256": "8393f75dc42317b5e743994d18ee496dfb9da5cd8c10697185bcc453d3d1d462",
+          "size": 5944,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
     "dev.ketsuyumi.theme.ame": {
       "name": "Ame-chan",
       "description": "A cute, readable NEEDY STREAMER OVERLOAD theme inspired by Ame-chan: soft plum surfaces, cherry-red accents and gold links. Comes with an optional background.",
