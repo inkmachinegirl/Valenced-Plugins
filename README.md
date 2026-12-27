@@ -110,6 +110,23 @@ It filters the lists Discord's DM screen reads from (`PrivateChannelSortStore` a
 visual and only on this device: you still receive messages and notifications, and turning a switch off shows the
 conversation again straight away.
 
+### Text Me First (`dev.ketsuyumi.text-me-first`)
+
+Always the one texting first? This locks the message box in a one-to-one DM until the other person writes.
+
+Open **Settings > Valenced > Plugins > Text Me First** to choose when a DM locks:
+
+- **They don't text first**: you started the last few chats in a row (3 by default).
+- **They don't reply**: you sent several messages in a row with no answer (5 by default).
+- **The chat went quiet**: nobody has written for a while (3 days by default), also in chats from before you installed it.
+
+Each rule can be turned off, and you can pick people who never lock, or lock only the people you choose. **Text anyway**
+opens a locked chat for 15 minutes. You can still edit your messages in a locked chat. Bots, group DMs and servers are
+never locked.
+
+To count, it reads the DM's recent history from Discord when you open it. It keeps only who wrote last and who started
+each chat, on your device, never the messages.
+
 ### DM Details+ (`dev.ketsuyumi.dm-details-plus`)
 
 Changes the details screen of DMs (tap the name at the top of a DM):
