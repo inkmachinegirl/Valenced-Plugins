@@ -346,6 +346,7 @@ More control when watching streams in a call:
 - A **stream bar** on the focused stream: ◀ ▶ to switch between streams, 🔇 mute, − / + volume (tap the % to reset),
   ⛶ clean view (and a floating "⛶ Exit clean view" button while it's on).
 - **Clean view**: only the stream; hides other tiles, the stream's own overlays and the call controls (each optional).
+- **Hide the dark top edge**: removes the dark shade at the top of a focused stream (off by default).
 
 Auto-watch, auto-focus and clean view are also in the call's menu, under Only Show Videos. Stream actions are Discord's
 own (as il1ll's Stream Button uses them); the call tiles are the components bleelblep documented for Pronouns. The
