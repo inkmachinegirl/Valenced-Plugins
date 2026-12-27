@@ -8,7 +8,7 @@ const FRESH_DAYS = 10
 const SHELVES = {
 	chat: ['default-typing', 'meow-picker', 'tap-to-react', 'keep-commands-open', 'hide-empty-days', 'smaller-media', 'embed-playback', 'tweet-to-gif', 'last-active', 'emoji-sorter', 'forum-grid'],
 	people: ['better-blocked', 'block-by-id', 'ignore-apps', 'ignore-by-role', 'ignored-list', 'hide-blocked-typing', 'search-ignored', 'friends-export', 'friends-status-logger', 'sort-friends', 'never-talked', 'spectators'],
-	dms: ['better-dms', 'close-dms', 'dm-details-plus', 'hide-dms'],
+	dms: ['better-dms', 'close-dms', 'dm-details-plus', 'hide-dms', 'text-me-first'],
 	servers: ['auto-collapse', 'bulk-mute', 'folder-mute', 'quick-folders', 'hide-server-banners', 'hide-server-guide', 'hide-get-started', 'unfollow-category', 'download-emojis'],
 	'you & status': ['activity-per-server', 'compact-status', 'profile-widgets', 'remove-activity'],
 	'calls & streams': ['hide-stream-previews', 'stream-tools', 'no-blackout', 'watch-together-adblock'],
@@ -23,7 +23,7 @@ const GLYPHS = {
 	PlayIcon: '▶️', ForumIcon: '🗂️', FriendsIcon: '🫂', ClockIcon: '🕰️', EyeSlashIcon: '🙈', EyeIcon: '👀',
 	CalendarIcon: '📅', ImageIcon: '🖼️', VideoIcon: '📺', UserMinusIcon: '🙅', RocketIcon: '🚀',
 	MobilePhoneIcon: '📱', FiltersHorizontalIcon: '🎚️', RefreshIcon: '🔄', TrashIcon: '🧹', ShopIcon: '🛍️',
-	ScreenIcon: '🖥️', HeartIcon: '💜', ChannelListIcon: '📜', ActivitiesIcon: '🍿',
+	ScreenIcon: '🖥️', HeartIcon: '💜', ChannelListIcon: '📜', ActivitiesIcon: '🍿', LockIcon: '🔒',
 }
 const THEME_GLYPHS = { ame: '🎀', aubrey: '🌸', mari: '🧺' }
 
