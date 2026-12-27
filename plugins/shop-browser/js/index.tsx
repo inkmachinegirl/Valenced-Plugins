@@ -568,31 +568,41 @@ function FilterPanel({
 									accessibilityLabel={name}
 									accessibilityState={{ checked: on }}
 									onPress={() => set({ swatches: toggle(f.swatches, name) })}
-									style={{
-										width: 34,
-										height: 34,
-										borderRadius: 17,
-										margin: 4,
-										backgroundColor: hex,
-										borderWidth: on ? 3 : 1,
-										borderColor: on ? ACCENT : 'rgba(127,127,127,0.5)',
-										alignItems: 'center',
-										justifyContent: 'center',
-									}}
+									style={{ width: 54, alignItems: 'center', marginBottom: 8 }}
 								>
-									{on ? (
-										<Text
-											style={{
-												color:
-													name === 'white' || name === 'yellow'
-														? '#000'
-														: '#fff',
-												fontWeight: '800',
-											}}
-										>
-											✓
-										</Text>
-									) : null}
+									<View
+										style={{
+											width: 34,
+											height: 34,
+											borderRadius: 17,
+											backgroundColor: hex,
+											borderWidth: on ? 3 : 1,
+											borderColor: on ? ACCENT : 'rgba(127,127,127,0.5)',
+											alignItems: 'center',
+											justifyContent: 'center',
+										}}
+									>
+										{on ? (
+											<Text
+												style={{
+													color:
+														name === 'white' || name === 'yellow'
+															? '#000'
+															: '#fff',
+													fontWeight: '800',
+												}}
+											>
+												✓
+											</Text>
+										) : null}
+									</View>
+									<Text
+										variant="text-xs/medium"
+										numberOfLines={1}
+										style={{ color: textColor(), marginTop: 3 }}
+									>
+										{name[0].toUpperCase() + name.slice(1)}
+									</Text>
 								</Pressable>
 							)
 						},

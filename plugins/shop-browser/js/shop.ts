@@ -68,7 +68,7 @@ export const SWATCHES = {
 	brown: '#c87533',
 	yellow: '#ffd60a',
 	orange: '#ff9f0a',
-	red: '#ff5a36',
+	red: '#e0162b',
 	pink: '#ff6b9a',
 	white: '#f2f2f2',
 	black: '#3a3a3a',
@@ -85,8 +85,6 @@ export function swatchOf(rgb: number): Swatch {
 	const l = (max + min) / 2
 	const d = max - min
 	const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1))
-	if (l < 0.16 || (sat < 0.15 && l < 0.45)) return 'black'
-	if (l > 0.86 || (sat < 0.15 && l >= 0.45)) return 'white'
 	let h = 0
 	if (d) {
 		if (max === r) h = ((g - b) / d) % 6
@@ -95,7 +93,14 @@ export function swatchOf(rgb: number): Swatch {
 		h *= 60
 		if (h < 0) h += 360
 	}
-	if (h < 15 || h >= 345) return 'red'
+	const reddish = h < 15 || h >= 335
+	// Very dark reds still look red, not black.
+	if (l < 0.16 && !(reddish && sat > 0.6 && l > 0.08)) return 'black'
+	if (sat < 0.15 && l < 0.45) return 'black'
+	if (l > 0.86 || sat < 0.15) return 'white'
+	// Pale reds look pink; so do bright ones on the pink side (345 and below).
+	if (reddish)
+		return l > 0.75 || (h >= 335 && h < 345 && l > 0.5) ? 'pink' : 'red'
 	if (h < 40) return l < 0.45 ? 'brown' : 'orange'
 	if (h < 65) return l < 0.35 ? 'brown' : 'yellow'
 	if (h < 165) return 'green'
