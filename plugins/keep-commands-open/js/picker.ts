@@ -1,6 +1,4 @@
-import { getModules } from '@valenced/modules/finders'
-import { withProps } from '@valenced/modules/finders/filters'
-import { after, before } from '@valenced/patcher'
+import { after } from '@valenced/patcher'
 import { findModule } from './find'
 
 /**
@@ -47,7 +45,6 @@ export const pickerDiag = {
 	refs: 'Not loaded yet (open a chat)',
 	methods: [] as string[],
 	picks: [] as string[],
-	sendStickers: 'Not found yet',
 	last: 'Nothing sent yet',
 }
 
@@ -167,28 +164,13 @@ export function startPicker(
 			)
 		}),
 	)
-	// Stickers may be sent straight from the picker: count those as sticker picks too.
-	let stickersDone = false
-	cleanup(
-		getModules(
-			(withProps as any)('sendStickers', 'sendMessage'),
-			(mod: any) => {
-				if (stickersDone || typeof mod?.sendStickers !== 'function') return
-				stickersDone = true
-				pickerDiag.sendStickers = 'Found'
-				cleanup(
-					before(mod, 'sendStickers', (args: any) => {
-						try {
-							arm('sticker')
-						} catch {}
-						return args
-					}),
-				)
-			},
-		) as any,
-	)
 	cleanup(() => {
 		active = false
 		armed = undefined
 	})
+}
+
+/** Stickers may be sent straight from the picker: those count as sticker picks too. */
+export function stickerSent() {
+	arm('sticker')
 }

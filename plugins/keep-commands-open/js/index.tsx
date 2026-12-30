@@ -3,12 +3,15 @@ import { getModuleWithImportedPath } from '@valenced/discord/utils/modules/finde
 import { instead } from '@valenced/patcher'
 import { useState } from 'react'
 import { ScrollView } from 'react-native'
-import { pickerDiag, startPicker } from './picker'
+import { pickerDiag, startPicker, stickerSent } from './picker'
 import { reactionDiag, startReactions } from './reaction'
+import { replyDiag, startReplies } from './reply'
+import type { ReplySettings } from './reply'
 
 /**
  * Keep Menus Open: app command screens, the emoji / GIF / sticker picker and the reaction picker
- * stay open after you send or react from them (the pickers are in picker.ts and reaction.ts).
+ * stay open after you send or react from them (the pickers are in picker.ts and reaction.ts). GIFs
+ * and stickers can also go out as replies (reply.ts).
  *
  * App commands: after Send on an app command's screen (the App Launcher's command view, e.g.
  * Mudae's /wa), stay on that screen so you can send it again, instead of closing.
@@ -24,7 +27,7 @@ import { reactionDiag, startReactions } from './reaction'
 const UTILS = 'modules/app_launcher/utils/AppLauncherUtils.tsx'
 const COMMAND_VIEW = 2
 
-interface Settings {
+interface Settings extends ReplySettings {
 	/** App command screens. */
 	on: boolean
 	sticker: boolean
@@ -39,6 +42,8 @@ const DEFAULTS: Settings = {
 	gif: true,
 	emoji: true,
 	reaction: true,
+	reply: 'off',
+	replyPing: false,
 }
 let storage: any
 
@@ -51,7 +56,15 @@ class StayOpen extends Error {
 }
 
 function SettingsPage() {
-	const { Stack, Text, TableRow, TableRowGroup, TableSwitchRow } = Design as any
+	const {
+		Stack,
+		Text,
+		TableRow,
+		TableRowGroup,
+		TableSwitchRow,
+		TableRadioGroup,
+		TableRadioRow,
+	} = Design as any
 	const s: Settings = { ...DEFAULTS, ...(storage?.use?.() ?? {}) }
 	const set = (patch: Partial<Settings>) =>
 		storage?.set?.({ ...s, ...patch }, true)
@@ -88,6 +101,38 @@ function SettingsPage() {
 					/>
 				</TableRowGroup>
 
+				<TableRadioGroup
+					title="Send GIFs and stickers as a reply"
+					value={s.reply}
+					defaultValue={s.reply}
+					onChange={(reply: Settings['reply']) => set({ reply })}
+				>
+					<TableRadioRow label="Off" subLabel="As Discord does" value="off" />
+					<TableRadioRow
+						label="Reply automatically"
+						subLabel="To the message you pressed Reply on, for every GIF you send in a row; otherwise to the newest message from someone else"
+						value="newest"
+					/>
+					<TableRadioRow
+						label="Only after I press Reply"
+						subLabel="The next GIFs and stickers keep replying to that same message"
+						value="same"
+					/>
+				</TableRadioGroup>
+				<TableRowGroup>
+					<TableSwitchRow
+						label="Ping them"
+						subLabel="Off: automatic replies don't notify the person"
+						value={s.replyPing}
+						onValueChange={(replyPing: boolean) => set({ replyPing })}
+					/>
+					<TableRow
+						label="Last reply"
+						subLabel={`Sending: ${replyDiag.hook}\nLast: ${replyDiag.last}`}
+						onPress={() => refresh(n => n + 1)}
+					/>
+				</TableRowGroup>
+
 				<TableRowGroup title="Reaction picker">
 					<TableSwitchRow
 						label="Stay open after picking a reaction"
@@ -115,10 +160,7 @@ function SettingsPage() {
 					/>
 					<TableRow
 						label="Watched"
-						subLabel={
-							(d.picks.length ? d.picks.join(', ') : 'none yet') +
-							`\nsendStickers: ${d.sendStickers}`
-						}
+						subLabel={d.picks.length ? d.picks.join(', ') : 'none yet'}
 						onPress={() => refresh(n => n + 1)}
 					/>
 					<TableRow
@@ -141,6 +183,11 @@ export default plugin<{ jsonStorage: Settings }>({
 	start({ cleanup, jsonStorage }) {
 		storage = jsonStorage
 		startPicker(cleanup, () => ({ ...DEFAULTS, ...(storage?.cache ?? {}) }))
+		startReplies(
+			cleanup,
+			() => ({ ...DEFAULTS, ...(storage?.cache ?? {}) }),
+			stickerSent,
+		)
 		startReactions(cleanup, () => (storage?.cache?.reaction ?? true) !== false)
 		cleanup(
 			getModuleWithImportedPath<any>(UTILS, mod => {
