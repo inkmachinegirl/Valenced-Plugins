@@ -35,6 +35,7 @@ Private plugins (folder → name):
 | `fake-nickname` | Fake Nickname+ | |
 | `ghost-log` | Ghost Log+ | |
 | `instant-actions` | Instant Actions+ | |
+| `love-you-too` | Love You Too | Answers friends in 1:1 DMs: "ily" → "ilyt", "(i) love you" → "i love you too" (editable), 4 s later unless you write first; one answer per person per 2 min; rules in `js/phrases.ts`. Private: auto-sends messages, never publish |
 | `media-controls` | Media Controls | |
 | `now-playing-status` | Now Playing Status | What the phone plays as your Discord status (LOCAL_ACTIVITY_UPDATE), with a monitor and controls; own native half listens to Media Bridge (falls back to Media Controls'). Credits bleelblep/kmmiio99o (GPL-3.0) |
 | `multi-select` | Multi Select | |

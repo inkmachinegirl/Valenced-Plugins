@@ -1,0 +1,20 @@
+{
+	"format": 1,
+	"id": "dev.ketsuyumi.love-you-too",
+	"name": "Love You Too",
+	"description": "When a friend says ily in your DMs, answers ilyt. When they say love you or i love you, answers i love you too. Waits a few seconds first, so you can answer yourself.",
+	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+	"icon": "HeartIcon",
+	"version": "1.0.0",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}
