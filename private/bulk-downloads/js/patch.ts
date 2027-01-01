@@ -1,53 +1,44 @@
-import { instead as valencedInstead } from '@valenced/patcher'
-
 /**
- * Proxy-safe `instead`.
+ * `instead` without Valenced's patcher, a plain function swap. Two `instead` hooks of the patcher
+ * on one method can call each other forever once any other plugin hooked it first, and newer builds
+ * can throw on Discord's action creators ("getOwnPropertyDescriptor trap result"). A plain
+ * function has neither problem, whatever the order plugins start in.
  *
- * Newer Valenced builds wrap patch targets in a Proxy (`createProxyTarget`). On action creators
- * such as `ActionSheetActionCreators`, which have non-configurable properties, that trips a Proxy
- * invariant ("getOwnPropertyDescriptor trap result is not configurable") and Valenced's own
- * `instead` throws at startup, so the plugin never starts. This wrapper tries Valenced's patcher
- * first and, only if it throws, falls back to a plain method swap with the exact same hook calling
- * convention, so behaviour is unchanged.
- *
- * Hook: `(args, orig) => any`, with `this` the call's `this`.
+ * Undoing puts the original back, or, if something wrapped it since, only passes calls through.
+ * Returns undefined when the method can't be replaced.
  */
-type AnyFn = (...a: any[]) => any
+type AnyFn = (...args: any[]) => any
 
-export function softInstead(
-	obj: any,
+export function wrapMethod(
+	host: any,
 	key: string,
-	hook: (this: any, args: any[], orig: AnyFn) => any,
-): () => void {
-	if (!obj || typeof obj[key] !== 'function') return () => {}
-	try {
-		return valencedInstead(obj, key, hook as never)
-	} catch {}
-	const orig = obj[key] as AnyFn
-	const patched = function (this: any, ...args: any[]) {
-		return hook.call(this, args, orig)
+	hook: (this: any, args: any[], original: AnyFn) => any,
+): (() => void) | undefined {
+	const original = host?.[key]
+	if (typeof original !== 'function') return undefined
+	let active = true
+	const wrapper = function (this: unknown, ...args: any[]) {
+		return active ? hook.call(this, args, original) : original.apply(this, args)
 	}
-	try {
-		Object.defineProperty(patched, 'name', {
-			value: orig.name ?? '',
-			configurable: true,
-		})
-	} catch {}
-	try {
-		obj[key] = patched
-		if (obj[key] !== patched)
-			Object.defineProperty(obj, key, {
-				value: patched,
-				writable: true,
-				configurable: true,
-			})
-		if (obj[key] !== patched) return () => {}
-		return () => {
+	const put = (value: AnyFn) => {
+		try {
+			host[key] = value
+		} catch {}
+		// An export defined with a getter.
+		if (host[key] !== value)
 			try {
-				if (obj[key] === patched) obj[key] = orig
+				Object.defineProperty(host, key, {
+					value,
+					writable: true,
+					configurable: true,
+					enumerable: true,
+				})
 			} catch {}
-		}
-	} catch {
-		return () => {}
+		return host[key] === value
+	}
+	if (!put(wrapper)) return undefined
+	return () => {
+		active = false
+		if (host[key] === wrapper) put(original)
 	}
 }

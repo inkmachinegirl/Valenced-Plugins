@@ -31,7 +31,7 @@ Private plugins (folder → name):
 | `chatlock-plus` | Chat Lock+ | Fork of coder.gg's Chat Lock (GPL-3.0, il1ll/ValencedPlugins): no hook crash when started late. Ships the original's prebuilt `plugin.jar` (the pack script includes it) |
 | `floating-browser` | Floating Browser | Floating browser window over Discord (moved from public); extensions, ad blocking, user scripts |
 | `better-channel-list` | Better Channel List+ | |
-| `bulk-downloads` | Bulk Downloads | Fork of dariussbezy's Bulk Downloads (**no licence**: forked at the user's explicit request, personal use only, never publish): Proxy-safe `instead` so it starts on newer Valenced; also adds a "Save all (N)" row to the image viewer's share sheet (`MediaShareActionSheet`) next to Discord's own Download, resolving the message via `MessageStore` from the media `source` |
+| `bulk-downloads` | Bulk Downloads | Fork of dariussbezy's Bulk Downloads (**no licence**: forked at the user's explicit request, personal use only, never publish): patches the long-press and image viewer menus' own components with a plain function swap (`js/patch.ts`, not the patcher's `instead`); "Save all (N)" in the viewer menu and over search's Media and Files tabs; status on the settings page |
 | `fake-nickname` | Fake Nickname+ | |
 | `ghost-log` | Ghost Log+ | |
 | `instant-actions` | Instant Actions+ | |

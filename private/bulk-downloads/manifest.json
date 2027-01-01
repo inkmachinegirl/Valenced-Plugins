@@ -2,13 +2,13 @@
 	"format": 1,
 	"id": "dev.ketsuyumi.bulk-downloads",
 	"name": "Bulk Downloads",
-	"description": "Save every attachment, GIF and embedded photo or video of a message at once \u2014 from its long-press menu, or from the image viewer's share menu (a \"Save all\" row next to Discord's Download). Private fork of dariussbezy's Bulk Downloads with the newer-Valenced startup crash fixed.",
+	"description": "Save every attachment, GIF and embedded photo or video of a message at once, from its long-press menu or the image viewer's menu. In search, a button saves everything in the Media or Files tab. Private fork of dariussbezy's Bulk Downloads.",
 	"author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
 	"contributors": [
 		"Satou (https://github.com/inkmachinegirl \"GitHub\")"
 	],
 	"icon": "DownloadIcon",
-	"version": "1.4.0",
+	"version": "1.5.0",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"

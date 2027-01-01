@@ -12,15 +12,16 @@ export interface Attachment {
 	content_type?: string
 }
 
-interface EmbedMedia {
+export interface EmbedMedia {
 	url?: string
 	proxyURL?: string
+	proxyUrl?: string
 	proxy_url?: string
 	contentType?: string
 	content_type?: string
 }
 
-interface Embed {
+export interface Embed {
 	type?: string
 	url?: string
 	video?: EmbedMedia
@@ -33,6 +34,8 @@ export interface Message {
 	id?: string
 	attachments?: Attachment[]
 	embeds?: Embed[]
+	/** The newer bot posts: galleries, files and sections instead of attachments and embeds. */
+	components?: unknown[]
 	/** Forwarded messages carry the original message here (`message_snapshots` in raw API data). */
 	messageSnapshots?: { message?: Message }[]
 	message_snapshots?: { message?: Message }[]
@@ -150,7 +153,7 @@ function mediaOf(
 ): Attachment | undefined {
 	if (!media) return
 	const original = isUrl(media.url) ? media.url : undefined
-	const proxy = [media.proxyURL, media.proxy_url].find(isUrl)
+	const proxy = [media.proxyURL, media.proxyUrl, media.proxy_url].find(isUrl)
 	const url = proxy ?? original
 	if (!url) return
 	const type = media.contentType ?? media.content_type
@@ -190,6 +193,35 @@ function embedMedia(embed: Embed): Attachment[] {
 	return thumbnail ? [thumbnail] : []
 }
 
+/** One photo, video or file of a bot post's components. */
+export function componentMedia(item: EmbedMedia | undefined) {
+	const type = item?.contentType ?? item?.content_type
+	return mediaOf(
+		item,
+		type?.startsWith('video/') || VideoFile.test(item?.url ?? '')
+			? 'video'
+			: 'image',
+	)
+}
+
+/** Galleries, thumbnails and files, however deep they sit in containers and sections. */
+function fromComponents(value: unknown, depth = 0): Attachment[] {
+	if (!value || typeof value !== 'object' || depth > 10) return []
+	if (Array.isArray(value))
+		return value.flatMap(child => fromComponents(child, depth + 1))
+	const node = value as Record<string, any>
+	const own = [node.media, node.file]
+		.filter(item => item && typeof item === 'object')
+		.map(componentMedia)
+		.filter((item): item is Attachment => !!item)
+	return [
+		...own,
+		...[node.items, node.components, node.accessory].flatMap(child =>
+			fromComponents(child, depth + 1),
+		),
+	]
+}
+
 export function downloadable(message: Message | undefined): Attachment[] {
 	const seen = new Set<string>()
 	return partsOf(message)
@@ -198,6 +230,7 @@ export function downloadable(message: Message | undefined): Attachment[] {
 				attachment => isUrl(attachment?.url ?? attachment?.proxy_url),
 			),
 			...(Array.isArray(part.embeds) ? part.embeds : []).flatMap(embedMedia),
+			...fromComponents(part.components),
 		])
 		.filter(item => {
 			const key = keyOf(urlOf(item))
@@ -208,11 +241,15 @@ export function downloadable(message: Message | undefined): Attachment[] {
 }
 
 let toastCount = 0
-const toast = (text: string, variant?: 'success' | 'critical') =>
-	ToastActionCreators.open(`dariuss.bulk-downloads.${++toastCount}`, {
-		text,
-		...(variant ? { variant } : {}),
-	})
+/** A message that can't be shown must never stop the download. */
+const toast = (text: string, variant?: 'success' | 'critical') => {
+	try {
+		ToastActionCreators.open(`dariuss.bulk-downloads.${++toastCount}`, {
+			text,
+			...(variant ? { variant } : {}),
+		})
+	} catch {}
+}
 
 const fileNameOf = (attachment: Attachment, index: number) =>
 	(attachment.filename ?? urlOf(attachment).split('?')[0].split('/').pop())
@@ -273,16 +310,17 @@ async function refreshLinks(attachments: Attachment[]) {
 	if (!links.length) return attachments
 	const [module] = lookupModule(withProps<{ HTTP: Http }>('HTTP'))
 	if (!module?.HTTP) return attachments
-	const response = await module.HTTP.post({
-		url: '/attachments/refresh-urls',
-		body: { attachment_urls: links },
-	})
-	const fresh = new Map(
-		(response.body?.refreshed_urls ?? []).map(item => [
-			item.original,
-			item.refreshed,
-		]),
-	)
+	const { HTTP } = module
+	const fresh = new Map<string, string>()
+	// Discord takes at most 50 links per request.
+	for (let at = 0; at < links.length; at += 50) {
+		const response = await HTTP.post({
+			url: '/attachments/refresh-urls',
+			body: { attachment_urls: links.slice(at, at + 50) },
+		})
+		for (const item of response.body?.refreshed_urls ?? [])
+			fresh.set(item.original, item.refreshed)
+	}
 	return attachments.map(attachment => {
 		const url = fresh.get(urlOf(attachment))
 		return url ? { ...attachment, url } : attachment
@@ -308,11 +346,13 @@ async function saveMedia(
 	// Android ignores the type, so a retry there would only save the file twice.
 	for (const candidate of Platform.OS === 'ios' ? typesFor(type) : [type])
 		try {
-			await (typeof manager.downloadMediaAssetWithContentType === 'function'
+			// Like Discord: the call that takes a type only when there is one.
+			await (attachment.content_type &&
+			typeof manager.downloadMediaAssetWithContentType === 'function'
 				? manager.downloadMediaAssetWithContentType(
 						urlOf(attachment),
 						candidate,
-						attachment.content_type ?? null,
+						attachment.content_type,
 					)
 				: manager.downloadMediaAsset(urlOf(attachment), candidate))
 			return true
@@ -323,16 +363,23 @@ async function saveMedia(
 	throw lastError
 }
 
+export interface Watcher {
+	progress(done: number, total: number): void
+	stopped(): boolean
+}
+
 /** Saves the attachments one after another through Discord's own media manager. */
 export async function downloadAll(
 	manager: MediaManager | undefined,
 	attachments: Attachment[],
 	onError: (error: unknown) => void,
-) {
+	watcher?: Watcher,
+): Promise<string> {
 	const total = attachments.length
 	if (!manager) {
-		toast('Could not find Discord’s download module', 'critical')
-		return
+		const text = 'Could not find Discord’s download module'
+		toast(text, 'critical')
+		return text
 	}
 	toast(total === 1 ? 'Saving attachment…' : `Saving ${total} attachments…`)
 	try {
@@ -342,7 +389,13 @@ export async function downloadAll(
 	}
 	let saved = 0
 	let failure: string | undefined
+	let stopped = false
 	for (const [index, attachment] of attachments.entries()) {
+		if (watcher?.stopped()) {
+			stopped = true
+			break
+		}
+		watcher?.progress(index, total)
 		try {
 			const type = mediaType(attachment)
 			if (type === null && Platform.OS === 'ios') {
@@ -357,13 +410,13 @@ export async function downloadAll(
 			failure ??= error instanceof Error ? error.message : String(error)
 			onError(error)
 		}
-		if (index < total - 1 && total > 3 && (index + 1) % 3 === 0)
+		if (!watcher && index < total - 1 && total > 3 && (index + 1) % 3 === 0)
 			toast(`Saved ${saved} of ${total}…`)
 	}
+	const text = `${stopped ? 'Stopped · saved' : 'Saved'} ${saved} of ${total}${failure ? `: ${failure}` : ''}`
 	toast(
-		failure
-			? `Saved ${saved} of ${total}: ${failure}`
-			: `Saved ${saved} of ${total}`,
-		saved === total ? 'success' : saved ? undefined : 'critical',
+		text,
+		saved === total ? 'success' : saved || stopped ? undefined : 'critical',
 	)
+	return text
 }
