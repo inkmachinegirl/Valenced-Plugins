@@ -487,7 +487,7 @@ function SettingsComponent({ api }: { api: any }) {
 					person — only the name they post under. Add that name here and every
 					app/webhook message posted under it is hidden. Matching is
 					case-insensitive and "contains", so a short unique part of the name is
-					enough (e.g. "ILLUSIONARY"). Use Scan below to see the exact names.
+					enough (e.g. "Luna"). Use Scan below to see the exact names.
 				</Text>
 				{TextInput ? (
 					<TextInput
@@ -526,17 +526,12 @@ function SettingsComponent({ api }: { api: any }) {
 					</Text>
 				)}
 
-				<Text variant="text-xs/normal" color="text-muted">
-					Still can't catch a repost that carries no user link and whose name
-					you haven't added here.
-				</Text>
-
-				<Text variant="text-md/semibold">Diagnostics</Text>
+				<Text variant="text-md/semibold">Find the names</Text>
 				<Text variant="text-sm/normal" color="text-muted">
 					If an app message still shows through, open that server channel,
-					scroll so the app message is on screen, come back here and tap Scan.
-					Then Copy and send me the dump — it shows what those messages carry
-					(embed author, footer, link…) so I can tie them to the blocked person.
+					scroll so the message is on screen, come back here and tap Scan. The
+					names apps posted under are listed first; the rest is technical
+					detail.
 				</Text>
 				<Stack direction="horizontal" spacing={8}>
 					<Button
