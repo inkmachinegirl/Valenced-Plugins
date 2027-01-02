@@ -121,7 +121,24 @@ function rework(props: any, drop: (userId: string) => boolean): any {
 	return withRows(props, out, nextGroups)
 }
 
+/**
+ * What was last made of each list. Discord asks for the list on every presence change and redraws
+ * when it gets different arrays, so an unchanged list must come back as the same arrays. Discord
+ * edits `rows` in place and counts `version` up when it does.
+ */
+interface Done {
+	groups: any
+	version: any
+	epoch: number
+	rows: any[]
+	outGroups: any
+}
+let done = new WeakMap<any[], Done>()
+/** Goes up when your settings, or who you block or ignore, change. */
+let epoch = 0
+
 function refresh() {
+	epoch++
 	try {
 		memberStore()?.emitChange?.()
 	} catch {}
@@ -150,7 +167,25 @@ export default plugin<{ jsonStorage: Settings }>({
 								const drop = (uid: string) =>
 									(s.hideBlocked && !!r.isBlocked?.(uid)) ||
 									(s.hideIgnored && !!r.isIgnored?.(uid))
-								return rework(out, drop)
+								const last = done.get(out.rows)
+								if (
+									last &&
+									last.epoch === epoch &&
+									last.version === out.version &&
+									last.groups === out.groups
+								)
+									return last.rows === out.rows
+										? out
+										: withRows(out, last.rows, last.outGroups)
+								const next = rework(out, drop)
+								done.set(out.rows, {
+									groups: out.groups,
+									version: out.version,
+									epoch,
+									rows: next.rows,
+									outGroups: next.groups,
+								})
+								return next
 							} catch {
 								return out
 							}
@@ -158,11 +193,26 @@ export default plugin<{ jsonStorage: Settings }>({
 					),
 				)
 			}
+			// Blocking or ignoring someone updates an open member list right away.
+			const r = rel()
+			if (typeof r?.addChangeListener === 'function') {
+				let timer: ReturnType<typeof setTimeout> | undefined
+				const changed = () => {
+					clearTimeout(timer)
+					timer = setTimeout(refresh, 0)
+				}
+				r.addChangeListener(changed)
+				cleanup(() => {
+					clearTimeout(timer)
+					r.removeChangeListener?.(changed)
+				})
+			}
 			refresh()
 		} catch {}
 
 		cleanup(() => {
 			storage = undefined
+			done = new WeakMap()
 			refresh()
 		})
 	},
@@ -184,7 +234,7 @@ function SettingsComponent({ api }: { api: any }) {
 				<Text variant="text-sm/normal" color="text-muted">
 					Removes blocked and/or ignored people from a server's member list.
 					Their rows are dropped and the group counts re-worked, so no empty gap
-					is left where they were. Reopen the member list after changing these.
+					is left where they were.
 				</Text>
 
 				<TableRowGroup title="Remove from the member list">

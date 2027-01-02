@@ -5,7 +5,7 @@
 	"description": "Remove blocked and/or ignored people from a server's member list, with separate switches for each. Their rows are dropped and the group counts re-worked, so there's no empty gap left behind.",
 	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
 	"icon": "EyeSlashIcon",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
