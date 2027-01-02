@@ -10,11 +10,12 @@ import { Stores } from '@valenced/discord/flux'
 import { after, before } from '@valenced/patcher'
 import { lookupGeneratedIconComponent } from '@valenced/utils/discord'
 import { createElement } from 'react'
+import { mainLanguage } from './batch'
 import { findModule } from './find'
 import { getLanguageName } from './languages'
+import { keptOriginal, startLive } from './live'
 import { wrapMethod } from './patch'
 import { patchChatBar } from './patches/chatBar'
-import { patchMessageReceive } from './patches/messageReceive'
 import { patchMessageSend } from './patches/messageSend'
 import SettingsComponent from './settings'
 import { embedsAreReady, hasWords, shownText } from './text'
@@ -302,8 +303,6 @@ export function showToast(text: string): void {
 export async function translateMessage(
 	message: DiscordMessage,
 	storage: JsonStorage<Settings>,
-	/** Translated as it arrived: only its words, and no toasts. */
-	automatic = false,
 ): Promise<void> {
 	const stored = originalMessages.get(message.id)
 	const originalContent = stored
@@ -311,20 +310,15 @@ export async function translateMessage(
 		: (message.content ?? '')
 	const text = originalContent.trim()
 	const channelId = message.channel_id
-	// An arriving message's embeds aren't in the shape the chat can draw yet, so they stay out.
-	const rawEmbeds = automatic
-		? undefined
-		: (stored?.originalEmbeds ?? message.embeds)
-	const rawComponents = automatic
-		? undefined
-		: (stored?.originalComponents ?? message.components)
+	const rawEmbeds = stored?.originalEmbeds ?? message.embeds
+	const rawComponents = stored?.originalComponents ?? message.components
 
 	const hasText = hasWords(text)
 	const hasEmbeds = embedsAreReady(rawEmbeds) && rawEmbeds.length > 0
 	const hasComponents = Array.isArray(rawComponents) && rawComponents.length > 0
 
 	if (!hasText && !hasEmbeds && !hasComponents) {
-		if (!automatic) showToast('Nothing to translate here')
+		showToast('Nothing to translate here')
 		return
 	}
 
@@ -334,8 +328,14 @@ export async function translateMessage(
 	}
 
 	const provider = current.provider || DefaultSettings.provider
-	const source = current.sourceLang || DefaultSettings.sourceLang
 	const target = current.targetLang || DefaultSettings.targetLang
+	// A short message on its own is often taken for the wrong language; the channel's is a better guess.
+	const source =
+		(current.sourceLang || DefaultSettings.sourceLang) === 'auto' &&
+		text.length < 16
+			? (mainLanguage(channelId, target)?.language ?? 'auto')
+			: current.sourceLang || DefaultSettings.sourceLang
+	keptOriginal.delete(message.id)
 
 	try {
 		let updatedContent = originalContent
@@ -350,7 +350,7 @@ export async function translateMessage(
 			)
 			if (shown !== undefined) updatedContent = shown
 			else if (!hasEmbeds && !hasComponents) {
-				if (!automatic) showToast(`Already in ${getLanguageName(target)}`)
+				showToast(`Already in ${getLanguageName(target)}`)
 				return
 			}
 		}
@@ -411,7 +411,7 @@ export async function translateMessage(
 		dispatchRerenderOnly(channelId, message.id)
 	} catch (error) {
 		const errorMessage = error instanceof Error ? error.message : String(error)
-		if (!automatic) showToast(`⚠️ Translation failed: ${errorMessage}`)
+		showToast(`⚠️ Translation failed: ${errorMessage}`)
 	}
 }
 
@@ -424,6 +424,7 @@ export function restoreOriginalMessage(messageId: string): void {
 	const originalEmbeds = stored.originalEmbeds
 	const originalComponents = stored.originalComponents
 
+	keptOriginal.add(messageId)
 	originalMessages.delete(messageId)
 	localTranslations.delete(messageId)
 	localTranslatedObjects.delete(messageId)
@@ -450,6 +451,30 @@ export function restoreOriginalMessage(messageId: string): void {
 	showToast('Restored original message')
 }
 
+function restoreAll(): void {
+	for (const [messageId, state] of originalMessages) {
+		try {
+			const collection = channelMessages?.getOrCreate(state.channelId)
+			if (collection?.has(messageId)) {
+				channelMessages?.commit(
+					collection.update(messageId, msg =>
+						cloneMessage(
+							msg,
+							state.originalContent,
+							state.originalEmbeds,
+							state.originalComponents,
+						),
+					),
+				)
+			}
+		} catch {}
+		dispatchRerenderOnly(state.channelId, messageId)
+	}
+	originalMessages.clear()
+	localTranslations.clear()
+	localTranslatedObjects.clear()
+}
+
 export default plugin<{ jsonStorage: Settings }>({
 	jsonStorage: { load: true, default: DefaultSettings },
 	start({ cleanup, jsonStorage: storage }) {
@@ -458,9 +483,10 @@ export default plugin<{ jsonStorage: Settings }>({
 		cleanup(
 			findModule(
 				'lib/ChannelMessages.tsx',
-				[],
-				(ns: { default: ChannelMessagesCache }) => {
-					channelMessages = ns.default
+				['getOrCreate', 'commit'],
+				(ns: any) => {
+					channelMessages =
+						typeof ns?.getOrCreate === 'function' ? ns : ns?.default
 				},
 			),
 		)
@@ -519,35 +545,23 @@ export default plugin<{ jsonStorage: Settings }>({
 
 		patchChatBar(cleanup, storage, showToast)
 		patchMessageSend(cleanup, storage, showToast)
-		patchMessageReceive(cleanup, storage, (message, settings) =>
-			translateMessage(message, settings, true),
-		)
+		startLive(cleanup, {
+			storage,
+			originals: originalMessages,
+			translations: localTranslations,
+			collection: channelId => channelMessages?.getOrCreate(channelId),
+			commit: collection => channelMessages?.commit(collection),
+			withContent: (message, content) => cloneMessage(message, content),
+			restoreAll,
+			refresh: refreshMessages,
+			toast: showToast,
+		})
 
 		cleanup(() => {
 			unpatchSheet?.()
 			unpatchSheet = undefined
 
-			for (const [messageId, state] of originalMessages) {
-				try {
-					const collection = channelMessages?.getOrCreate(state.channelId)
-					if (collection?.has(messageId)) {
-						channelMessages?.commit(
-							collection.update(messageId, msg =>
-								cloneMessage(
-									msg,
-									state.originalContent,
-									state.originalEmbeds,
-									state.originalComponents,
-								),
-							),
-						)
-					}
-				} catch {}
-				dispatchRerenderOnly(state.channelId, messageId)
-			}
-			originalMessages.clear()
-			localTranslations.clear()
-			localTranslatedObjects.clear()
+			restoreAll()
 			refreshMessages()
 			channelMessages = undefined
 			messageStore = undefined

@@ -1,9 +1,10 @@
 import Page from '@valenced/components/Page'
 import { AlertActionCreators } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ScrollView } from 'react-native'
 import { getLanguageName, LANGUAGES } from './languages'
+import { liveStatus, translateOpenChannel } from './live'
 import { DefaultSettings } from './types'
 import { LanguagePickerModal } from './ui/LanguagePickerModal'
 import type { PluginSettingsComponent } from '@valenced/plugins/types'
@@ -95,8 +96,7 @@ export default function SettingsComponent({
 		settings.sendTargetLang ?? DefaultSettings.sendTargetLang
 	const autoTranslateSend =
 		settings.autoTranslateSend ?? DefaultSettings.autoTranslateSend
-	const autoTranslateRev =
-		settings.autoTranslateRev ?? DefaultSettings.autoTranslateRev
+	const { translateIncoming } = settings
 	const replaceOriginal =
 		settings.replaceOriginal ?? DefaultSettings.replaceOriginal
 	const chatButtonEnabled =
@@ -111,6 +111,9 @@ export default function SettingsComponent({
 		? settings.revChannels
 		: []
 
+	const [, refresh] = useState(0)
+	// Leaving the page: the chat follows what was changed here.
+	useEffect(() => translateOpenChannel, [])
 	const [pickerMode, setPickerMode] = useState<
 		'source' | 'target' | 'sendSource' | 'sendTarget' | null
 	>(null)
@@ -202,11 +205,13 @@ export default function SettingsComponent({
 							}}
 						/>
 						<TableSwitchRow
-							label="Auto-translate incoming messages (Receive)"
-							subLabel="Translates new messages in all channels"
-							value={autoTranslateRev}
+							label="Translate messages in chat"
+							subLabel="In the channel you have open, old messages and new ones"
+							value={translateIncoming}
 							onValueChange={(val: boolean) => {
-								void storage.set({ autoTranslateRev: val })
+								void Promise.resolve(
+									storage.set({ translateIncoming: val }),
+								).then(translateOpenChannel)
 							}}
 						/>
 						<TableSwitchRow
@@ -216,6 +221,14 @@ export default function SettingsComponent({
 							onValueChange={(val: boolean) => {
 								void storage.set({ replaceOriginal: val })
 							}}
+						/>
+					</TableRowGroup>
+
+					<TableRowGroup>
+						<TableRow
+							label="Last translation in chat (tap to refresh)"
+							subLabel={liveStatus.last}
+							onPress={() => refresh(n => n + 1)}
 						/>
 					</TableRowGroup>
 

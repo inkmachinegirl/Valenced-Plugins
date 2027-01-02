@@ -7,6 +7,7 @@ import { createElement, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { findModule } from '../find'
 import { getLanguageName, LANGUAGES } from '../languages'
+import { translateOpenChannel } from '../live'
 import { findInReactFiber, injectChatBarTranslatorButton } from '../logic'
 import { DefaultSettings } from '../types'
 import { LanguagePickerModal } from '../ui/LanguagePickerModal'
@@ -203,11 +204,11 @@ export function SendSettingsModal({
 
 				<Design.TableRowGroup title="Receive Auto-Translate Controls">
 					<Design.TableSwitchRow
-						label="Auto-Translate Receive"
-						subLabel="Translate all incoming messages automatically"
-						value={settings.autoTranslateRev}
+						label="Translate messages in chat"
+						subLabel="In the channel you have open, old messages and new ones"
+						value={settings.translateIncoming}
 						onValueChange={(val: boolean) => {
-							onUpdateSettings({ autoTranslateRev: val })
+							onUpdateSettings({ translateIncoming: val })
 						}}
 					/>
 					{currentChannelId ? (
@@ -386,7 +387,9 @@ export function TranslatorChatBarButton({
 					onClose={() => setModalVisible(false)}
 					settings={settings}
 					onUpdateSettings={partial => {
-						void storage.set(partial)
+						void Promise.resolve(storage.set(partial)).then(
+							translateOpenChannel,
+						)
 					}}
 					currentChannelId={currentChannelId}
 				/>

@@ -12,7 +12,8 @@ export interface Settings {
 	sendSourceLang: string
 	sendTargetLang: string
 	autoTranslateSend: boolean
-	autoTranslateRev: boolean
+	/** Named anew in 1.1.0, where it is on unless switched off. */
+	translateIncoming: boolean
 	replaceOriginal: boolean
 	chatButtonEnabled: boolean
 	chatButtonPosition: 'left' | 'right'
@@ -28,7 +29,7 @@ export const DefaultSettings: Readonly<Settings> = {
 	sendSourceLang: 'auto',
 	sendTargetLang: 'en',
 	autoTranslateSend: false,
-	autoTranslateRev: false,
+	translateIncoming: true,
 	replaceOriginal: true,
 	chatButtonEnabled: true,
 	chatButtonPosition: 'right',
@@ -54,7 +55,7 @@ export function isChannelAutoTranslateRev(
 ): boolean {
 	if (!channelId) return false
 	return Boolean(
-		settings.autoTranslateRev || settings.revChannels?.includes(channelId),
+		settings.translateIncoming || settings.revChannels?.includes(channelId),
 	)
 }
 
@@ -90,6 +91,7 @@ export interface DiscordMessage {
 /** In-memory message collection stored in ChannelMessages cache. */
 export interface MessageCollection {
 	has(id: string): boolean
+	toArray?(): DiscordMessage[]
 	remove(id: string): unknown
 	update(id: string, fn: (message: DiscordMessage) => DiscordMessage): unknown
 }
