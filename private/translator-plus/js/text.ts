@@ -56,3 +56,21 @@ export function embedsAreReady(embeds: unknown): embeds is unknown[] {
 		)
 	)
 }
+
+/** Starts a quote, list or heading, but only with a space after it. */
+const LINE_START = /^(\s*(?:>>>|>|-#|[*-]|#{1,3}|\d+\.)) /
+
+/** Google drops some of those spaces ("> tak" comes back as ">yes"): puts them back. */
+export function keepLineStarts(original: string, translated: string): string {
+	const before = original.split('\n')
+	const after = translated.split('\n')
+	if (before.length !== after.length) return translated
+	return after
+		.map((line, i) => {
+			const start = LINE_START.exec(before[i])?.[1]
+			return start && line.startsWith(start) && line[start.length] !== ' '
+				? `${start} ${line.slice(start.length)}`
+				: line
+		})
+		.join('\n')
+}

@@ -9,7 +9,8 @@ import { findModule } from '../find'
 import { getLanguageName, LANGUAGES } from '../languages'
 import { translateOpenChannel } from '../live'
 import { findInReactFiber, injectChatBarTranslatorButton } from '../logic'
-import { DefaultSettings } from '../types'
+import { placeName, placeOf } from '../places'
+import { DefaultSettings, isChannelAutoTranslateSend } from '../types'
 import { LanguagePickerModal } from '../ui/LanguagePickerModal'
 import { PipModal } from '../ui/PipModal'
 import { useSharedThemeTokens } from '../ui/theme'
@@ -116,19 +117,34 @@ export function SendSettingsModal({
 		'sendSource' | 'sendTarget' | 'revSource' | 'revTarget' | null
 	>(null)
 
-	const sendChannels = Array.isArray(settings.sendChannels)
-		? settings.sendChannels
-		: []
-	const revChannels = Array.isArray(settings.revChannels)
-		? settings.revChannels
-		: []
-
-	const isSendChannelActive = Boolean(
-		currentChannelId && sendChannels.includes(currentChannelId),
-	)
-	const isRevChannelActive = Boolean(
-		currentChannelId && revChannels.includes(currentChannelId),
-	)
+	const place = placeOf(currentChannelId)
+	/** One server's own switch. On means only picked servers, so "everywhere" goes off. */
+	const serverSwitch = (mode: 'read' | 'send') => {
+		if (!place) return null
+		const everywhere =
+			mode === 'send' ? settings.autoTranslateSend : settings.translateIncoming
+		const list = mode === 'send' ? settings.sendServers : settings.servers
+		return (
+			<Design.TableSwitchRow
+				label={placeName(place)}
+				subLabel={
+					everywhere
+						? 'Turn on to translate only here and in servers you picked'
+						: 'Translated while this is on'
+				}
+				value={!everywhere && list.includes(place)}
+				onValueChange={(val: boolean) => {
+					const others = list.filter(id => id !== place)
+					const next = val ? [...others, place] : others
+					onUpdateSettings(
+						mode === 'send'
+							? { sendServers: next, autoTranslateSend: false }
+							: { servers: next, translateIncoming: false },
+					)
+				}}
+			/>
+		)
+	}
 
 	const modalContent = (
 		<View style={{ paddingVertical: 8 }}>
@@ -154,31 +170,16 @@ export function SendSettingsModal({
 					/>
 				</Design.TableRowGroup>
 
-				<Design.TableRowGroup title="Send Auto-Translate Controls">
+				<Design.TableRowGroup title="Translate what you send">
 					<Design.TableSwitchRow
-						label="Auto-Translate Send"
-						subLabel="Translate all outgoing messages automatically"
+						label="Everywhere"
+						subLabel="Every message you send, in every chat"
 						value={settings.autoTranslateSend}
 						onValueChange={(val: boolean) => {
 							onUpdateSettings({ autoTranslateSend: val })
 						}}
 					/>
-					{currentChannelId ? (
-						<Design.TableSwitchRow
-							label="Auto-Translate Active Channel (Send)"
-							subLabel={`Channel: ${currentChannelId}`}
-							value={isSendChannelActive}
-							onValueChange={(val: boolean) => {
-								const set = new Set(sendChannels)
-								if (val) {
-									set.add(currentChannelId)
-								} else {
-									set.delete(currentChannelId)
-								}
-								onUpdateSettings({ sendChannels: Array.from(set) })
-							}}
-						/>
-					) : null}
+					{serverSwitch('send')}
 				</Design.TableRowGroup>
 
 				<Design.TableRowGroup title="Receive Languages">
@@ -202,31 +203,16 @@ export function SendSettingsModal({
 					/>
 				</Design.TableRowGroup>
 
-				<Design.TableRowGroup title="Receive Auto-Translate Controls">
+				<Design.TableRowGroup title="Translate what you read">
 					<Design.TableSwitchRow
-						label="Translate messages in chat"
-						subLabel="In the channel you have open, old messages and new ones"
+						label="Everywhere"
+						subLabel="Every chat you open, old messages and new ones"
 						value={settings.translateIncoming}
 						onValueChange={(val: boolean) => {
 							onUpdateSettings({ translateIncoming: val })
 						}}
 					/>
-					{currentChannelId ? (
-						<Design.TableSwitchRow
-							label="Auto-Translate Active Channel (Receive)"
-							subLabel={`Channel: ${currentChannelId}`}
-							value={isRevChannelActive}
-							onValueChange={(val: boolean) => {
-								const set = new Set(revChannels)
-								if (val) {
-									set.add(currentChannelId)
-								} else {
-									set.delete(currentChannelId)
-								}
-								onUpdateSettings({ revChannels: Array.from(set) })
-							}}
-						/>
-					) : null}
+					{serverSwitch('read')}
 				</Design.TableRowGroup>
 			</Design.Stack>
 
@@ -298,7 +284,10 @@ export function TranslatorChatBarButton({
 		...(storage.use() as Partial<Settings> | undefined),
 	}
 	const [modalVisible, setModalVisible] = useState(false)
-	const isEnabled = settings.autoTranslateSend
+	const currentChannelId = (
+		Stores?.SelectedChannelStore as { getChannelId?: () => string } | undefined
+	)?.getChannelId?.()
+	const isEnabled = isChannelAutoTranslateSend(currentChannelId, settings)
 
 	const handlePress = (event?: unknown) => {
 		if (
@@ -310,8 +299,16 @@ export function TranslatorChatBarButton({
 		) {
 			;(event as { stopPropagation: () => void }).stopPropagation()
 		}
-		const next = !settings.autoTranslateSend
-		void storage.set({ autoTranslateSend: next })
+		const next = !isEnabled
+		const place = placeOf(currentChannelId)
+		void storage.set(
+			next
+				? { autoTranslateSend: true }
+				: {
+						autoTranslateSend: false,
+						sendServers: settings.sendServers.filter(id => id !== place),
+					},
+		)
 		const text = `Auto-Translate Send: ${next ? 'Enabled' : 'Disabled'}`
 		if (showToast) {
 			showToast(text)
@@ -332,10 +329,6 @@ export function TranslatorChatBarButton({
 		}
 		setModalVisible(true)
 	}
-
-	const currentChannelId = (
-		Stores?.SelectedChannelStore as { getChannelId?: () => string } | undefined
-	)?.getChannelId?.()
 
 	const LanguageIcon =
 		lookupGeneratedIconComponent('LanguageIcon') ??

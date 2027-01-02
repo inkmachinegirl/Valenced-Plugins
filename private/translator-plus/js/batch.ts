@@ -1,3 +1,4 @@
+import { keepLineStarts } from './text'
 import { translateText } from './translator'
 import type { TranslationProvider } from './types'
 
@@ -36,11 +37,11 @@ async function google(
 	if (!Array.isArray(data) || data.length !== texts.length)
 		throw new Error('Google sent an answer of another shape')
 	// [text, language] with auto-detect, only the text with a fixed language.
-	return data.map(item => {
+	return data.map((item, i) => {
 		const [text, detected] = Array.isArray(item) ? item : [item]
 		if (typeof text !== 'string') throw new Error('Google sent no text')
 		return {
-			text,
+			text: keepLineStarts(texts[i], text),
 			detected: typeof detected === 'string' ? detected : undefined,
 		}
 	})
@@ -117,6 +118,15 @@ export function mainLanguage(channelId: string, target: string) {
 
 export function forgetLanguages() {
 	seen.clear()
+}
+
+/** One text in any language, for something outside a chat. */
+export async function translateOne(
+	provider: TranslationProvider,
+	text: string,
+	target: string,
+): Promise<Translated | undefined> {
+	return (await ask(provider, [text], 'auto', target))[0]
 }
 
 /** Long enough for its detected language to be believed. */

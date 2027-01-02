@@ -1,6 +1,7 @@
 import { onFluxEventDispatched, Stores } from '@valenced/discord/flux'
 import { translateAll } from './batch'
 import { getLanguageName } from './languages'
+import { channelsToServers } from './places'
 import { hasWords, shownText } from './text'
 import { DefaultSettings, isChannelAutoTranslateRev } from './types'
 import type { JsonStorage } from '@valenced/json-storage'
@@ -56,6 +57,8 @@ export function startLive(cleanup: (fn: () => void) => void, deps: Deps) {
 	const handled = new Map<string, string>()
 	const timers = new Map<string, ReturnType<typeof setTimeout>>()
 	const busy = new Set<string>()
+	/** Channels with messages translated from here. */
+	const translated = new Set<string>()
 	let languages = ''
 	let failed = false
 	let stopped = false
@@ -110,15 +113,22 @@ export function startLive(cleanup: (fn: () => void) => void, deps: Deps) {
 			deps.translations.set(id, text)
 		}
 		if (!changed) return
+		translated.add(channelId)
 		deps.commit(collection)
 		deps.refresh()
 	}
 
 	async function run(channelId: string) {
+		if (stopped || channelId !== openChannel()) return
+		channelsToServers(deps.storage)
 		const s = settings()
-		if (stopped || !isChannelAutoTranslateRev(channelId, s)) return
-		if (channelId !== openChannel() && !s.revChannels.includes(channelId))
+		if (!isChannelAutoTranslateRev(channelId, s)) {
+			// Switched off for this chat: back to what was written.
+			if (!translated.delete(channelId)) return
+			deps.restoreAll()
+			handled.clear()
 			return
+		}
 		if (busy.has(channelId)) return schedule(channelId)
 		const key = `${s.sourceLang}>${s.targetLang}`
 		if (key !== languages) {

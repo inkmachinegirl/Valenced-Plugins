@@ -11,6 +11,7 @@ import { after, before } from '@valenced/patcher'
 import { lookupGeneratedIconComponent } from '@valenced/utils/discord'
 import { createElement } from 'react'
 import { mainLanguage } from './batch'
+import { patchBio } from './bio'
 import { findModule } from './find'
 import { getLanguageName } from './languages'
 import { keptOriginal, startLive } from './live'
@@ -545,6 +546,7 @@ export default plugin<{ jsonStorage: Settings }>({
 
 		patchChatBar(cleanup, storage, showToast)
 		patchMessageSend(cleanup, storage, showToast)
+		patchBio(cleanup, storage)
 		startLive(cleanup, {
 			storage,
 			originals: originalMessages,

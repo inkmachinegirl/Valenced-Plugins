@@ -1,3 +1,4 @@
+import { placeOf } from './places'
 import type { ComponentType, Key, ReactNode } from 'react'
 
 /** Supported translation providers. */
@@ -17,8 +18,14 @@ export interface Settings {
 	replaceOriginal: boolean
 	chatButtonEnabled: boolean
 	chatButtonPosition: 'left' | 'right'
-	revChannels: string[]
-	sendChannels: string[]
+	/** Servers whose chats are translated while `translateIncoming` (everywhere) is off. */
+	servers: string[]
+	/** The same for what you send, while `autoTranslateSend` is off. */
+	sendServers: string[]
+	translateBios: boolean
+	/** Channel IDs from before 1.2.0, turned into servers by `channelsToServers`. */
+	revChannels?: string[]
+	sendChannels?: string[]
 }
 
 /** Default plugin settings. */
@@ -33,30 +40,32 @@ export const DefaultSettings: Readonly<Settings> = {
 	replaceOriginal: true,
 	chatButtonEnabled: true,
 	chatButtonPosition: 'right',
-	revChannels: [],
-	sendChannels: [],
+	servers: [],
+	sendServers: [],
+	translateBios: true,
 }
 
-/** Check whether a channel is configured for send auto-translation. */
+const picked = (servers: string[] | undefined, channelId: string) => {
+	const place = placeOf(channelId)
+	return !!place && !!servers?.includes(place)
+}
+
+/** Whether what you send in a channel is translated: everywhere, or in its server. */
 export function isChannelAutoTranslateSend(
 	channelId: string | undefined,
 	settings: Settings,
 ): boolean {
 	if (!channelId) return false
-	return Boolean(
-		settings.autoTranslateSend || settings.sendChannels?.includes(channelId),
-	)
+	return settings.autoTranslateSend || picked(settings.sendServers, channelId)
 }
 
-/** Check whether a channel is configured for receive auto-translation. */
+/** Whether a channel's messages are translated: everywhere, or in its server. */
 export function isChannelAutoTranslateRev(
 	channelId: string | undefined,
 	settings: Settings,
 ): boolean {
 	if (!channelId) return false
-	return Boolean(
-		settings.translateIncoming || settings.revChannels?.includes(channelId),
-	)
+	return settings.translateIncoming || picked(settings.servers, channelId)
 }
 
 /** Result of a successful translation request. */

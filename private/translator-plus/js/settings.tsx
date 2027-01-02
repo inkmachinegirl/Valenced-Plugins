@@ -1,75 +1,16 @@
 import Page from '@valenced/components/Page'
-import { AlertActionCreators } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
 import { useEffect, useState } from 'react'
 import { ScrollView } from 'react-native'
 import { getLanguageName, LANGUAGES } from './languages'
 import { liveStatus, translateOpenChannel } from './live'
+import { placeName } from './places'
 import { DefaultSettings } from './types'
 import { LanguagePickerModal } from './ui/LanguagePickerModal'
+import { ServerPickerModal } from './ui/ServerPickerModal'
 import type { PluginSettingsComponent } from '@valenced/plugins/types'
 import type { ComponentProps } from 'react'
 import type { Settings, TranslationProvider } from './types'
-
-function openChannelInputAlert(
-	mode: 'send' | 'rev',
-	currentChannels: string[],
-	onSave: (channels: string[]) => void,
-) {
-	const { AlertActionButton, AlertModal, TextArea } = Design
-	const key = `translator-channels-${mode}`
-	let buffer = currentChannels.join('\n')
-
-	AlertActionCreators.openAlert(
-		key,
-		<AlertModal
-			title={
-				mode === 'send'
-					? 'Send Auto-Translate Channels'
-					: 'Receive Auto-Translate Channels'
-			}
-			content="Enter channel IDs separated by spaces, commas, or newlines:"
-			extraContent={
-				<TextArea
-					defaultValue={buffer}
-					placeholder="e.g. 112233445566 778899001122"
-					onChange={val => {
-						buffer = val
-					}}
-				/>
-			}
-			actions={
-				<>
-					<AlertActionButton
-						text="Save"
-						variant="primary"
-						onPress={() => {
-							const parsed = buffer
-								.split(/[,\s\n]+/)
-								.map(s => s.trim())
-								.filter(s => s.length > 0 && /^\d+$/.test(s))
-							onSave(Array.from(new Set(parsed)))
-							AlertActionCreators.dismissAlert(key)
-						}}
-					/>
-					<AlertActionButton
-						text="Clear All"
-						variant="destructive"
-						onPress={() => {
-							onSave([])
-							AlertActionCreators.dismissAlert(key)
-						}}
-					/>
-					<AlertActionButton
-						text="Cancel"
-						variant="secondary"
-						onPress={() => AlertActionCreators.dismissAlert(key)}
-					/>
-				</>
-			}
-		/>,
-	)
-}
 
 export default function SettingsComponent({
 	api,
@@ -104,12 +45,25 @@ export default function SettingsComponent({
 	const chatButtonPosition =
 		settings.chatButtonPosition ?? DefaultSettings.chatButtonPosition
 
-	const sendChannels = Array.isArray(settings.sendChannels)
-		? settings.sendChannels
-		: []
-	const revChannels = Array.isArray(settings.revChannels)
-		? settings.revChannels
-		: []
+	const { servers, sendServers, translateBios } = settings
+	const [serverPicker, setServerPicker] = useState<'read' | 'send' | null>(null)
+	/** What the row that opens the list says. */
+	const chosen = (everywhere: boolean, ids: string[]) =>
+		everywhere
+			? 'All of them. Tap to pick only some'
+			: ids.length
+				? ids.map(placeName).join(', ')
+				: 'None yet. Tap to pick'
+	/** Picking a server means only the picked ones, so "everywhere" goes off. */
+	const toggleServer = (id: string) => {
+		const list = serverPicker === 'send' ? sendServers : servers
+		const next = list.includes(id) ? list.filter(s => s !== id) : [...list, id]
+		void storage.set(
+			serverPicker === 'send'
+				? { sendServers: next, autoTranslateSend: false }
+				: { servers: next, translateIncoming: false },
+		)
+	}
 
 	const [, refresh] = useState(0)
 	// Leaving the page: the chat follows what was changed here.
@@ -195,23 +149,27 @@ export default function SettingsComponent({
 						/>
 					</TableRowGroup>
 
-					<TableRowGroup title="Auto-Translate Controls">
+					<TableRowGroup title="Translate what you read">
 						<TableSwitchRow
-							label="Auto-translate outgoing messages (Send)"
-							subLabel="Translates text before sending in all channels"
-							value={autoTranslateSend}
-							onValueChange={(val: boolean) => {
-								void storage.set({ autoTranslateSend: val })
-							}}
-						/>
-						<TableSwitchRow
-							label="Translate messages in chat"
-							subLabel="In the channel you have open, old messages and new ones"
+							label="Everywhere"
+							subLabel="Every chat you open, old messages and new ones"
 							value={translateIncoming}
 							onValueChange={(val: boolean) => {
-								void Promise.resolve(
-									storage.set({ translateIncoming: val }),
-								).then(translateOpenChannel)
+								void storage.set({ translateIncoming: val })
+							}}
+						/>
+						<TableRow
+							label="Servers"
+							subLabel={chosen(translateIncoming, servers)}
+							onPress={() => setServerPicker('read')}
+							arrow
+						/>
+						<TableSwitchRow
+							label="Profile bios"
+							subLabel="The About Me on other people's profiles"
+							value={translateBios}
+							onValueChange={(val: boolean) => {
+								void storage.set({ translateBios: val })
 							}}
 						/>
 						<TableSwitchRow
@@ -221,6 +179,23 @@ export default function SettingsComponent({
 							onValueChange={(val: boolean) => {
 								void storage.set({ replaceOriginal: val })
 							}}
+						/>
+					</TableRowGroup>
+
+					<TableRowGroup title="Translate what you send">
+						<TableSwitchRow
+							label="Everywhere"
+							subLabel="Every message you send, in every chat"
+							value={autoTranslateSend}
+							onValueChange={(val: boolean) => {
+								void storage.set({ autoTranslateSend: val })
+							}}
+						/>
+						<TableRow
+							label="Servers"
+							subLabel={chosen(autoTranslateSend, sendServers)}
+							onPress={() => setServerPicker('send')}
+							arrow
 						/>
 					</TableRowGroup>
 
@@ -259,34 +234,18 @@ export default function SettingsComponent({
 						</TableRadioGroup>
 					</TableRowGroup>
 
-					<TableRowGroup title="Channel Configuration">
-						<TableRow
-							label="Send Auto-Translate Channels"
-							subLabel={
-								sendChannels.length > 0
-									? `${sendChannels.length} channels configured (tap to edit/bulk paste IDs)`
-									: 'None (tap to add or bulk paste channel IDs)'
+					{serverPicker ? (
+						<ServerPickerModal
+							title={
+								serverPicker === 'send'
+									? 'Translate what you send in'
+									: 'Translate what you read in'
 							}
-							onPress={() =>
-								openChannelInputAlert('send', sendChannels, newChannels => {
-									void storage.set({ sendChannels: newChannels })
-								})
-							}
+							picked={serverPicker === 'send' ? sendServers : servers}
+							onToggle={toggleServer}
+							onClose={() => setServerPicker(null)}
 						/>
-						<TableRow
-							label="Receive Auto-Translate Channels"
-							subLabel={
-								revChannels.length > 0
-									? `${revChannels.length} channels configured (tap to edit/bulk paste IDs)`
-									: 'None (tap to add or bulk paste channel IDs)'
-							}
-							onPress={() =>
-								openChannelInputAlert('rev', revChannels, newChannels => {
-									void storage.set({ revChannels: newChannels })
-								})
-							}
-						/>
-					</TableRowGroup>
+					) : null}
 
 					{pickerMode !== null ? (
 						<LanguagePickerModal
