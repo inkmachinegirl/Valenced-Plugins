@@ -99,6 +99,22 @@ Options:
 Messages are filtered as Discord receives them (new messages, edits, channel history, mentions and pins), so it only
 affects your device. Messages already on screen stay until you reopen the channel.
 
+### Block Proxied Messages (`dev.ketsuyumi.block-proxied`)
+
+For servers where an app reposts or replaces people's messages: Discord's block doesn't catch the copy, because its
+author is the app. This hides app, bot and webhook messages that belong to someone you **blocked** or **ignored** (a
+switch for each): the person who used the app, or the one it replies to. Optionally also when the app posts under their
+name.
+
+Some apps give no link to the person at all. For those, add the name they post under to **Hide these app identities**;
+**Scan** lists the names in the channel you last had open. It can also remove the "N blocked messages" row, so nothing
+is left to see. Other people's own messages are never touched.
+
+### Hide Blocked Members (`dev.ketsuyumi.hide-blocked-members`)
+
+Takes blocked and/or ignored people (a switch for each) out of a server's member list. The list closes up and each role's
+count is corrected, so there's no empty gap where they were. Blocking someone updates an open list right away.
+
 ### Hide DMs (`dev.ketsuyumi.hide-dms`)
 
 Hide chosen DMs and group DMs from your DM list, without leaving them.
@@ -351,6 +367,21 @@ More control when watching streams in a call:
 Auto-watch, auto-focus and clean view are also in the call's menu, under Only Show Videos. Stream actions are Discord's
 own (as il1ll's Stream Button uses them); the call tiles are the components bleelblep documented for Pronouns. The
 call's control bar has no known module, so it's looked for at run time; the settings page shows what was found.
+
+### YouBar Controls (`dev.ketsuyumi.youbar-voice-controls`)
+
+Desktop-style buttons in the bar with your name and picture: **mute**, **deafen** and **settings**, plus **DMs** and
+**Favorites** if you switch them on. Muted and deafened show in your theme's colour. **Hide bar during a call** (off by
+default) hides the whole bar while you're in voice, leaving only the call controls.
+
+Merges and fixes Desktop Bar (coder.gg) and YouBar+ (Purple_Eye), both GPL-3.0.
+
+### Freeze Watchdog (`dev.ketsuyumi.freeze-watchdog`)
+
+For when Discord keeps freezing: notes each freeze, how long it lasted and what Discord was doing just before, plus app
+errors, in a log that survives restarts and can be copied for a bug report. Time in the background isn't counted as a
+freeze. Has a **Reload Discord** button, and can reload by itself after a long freeze (off by default). It can't help
+once the whole app is dead.
 
 ### Reply Ideas (`dev.ketsuyumi.reply-ideas`)
 
