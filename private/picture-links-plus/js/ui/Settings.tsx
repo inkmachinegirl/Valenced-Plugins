@@ -22,7 +22,7 @@ export default function Settings() {
 					<TableRowGroup hasIcons>
 						<TableRow
 							label="How it works"
-							subLabel="Tap a profile picture, banner or server icon to open it full size, then tap Save. Long-press a server profile picture to see the main one."
+							subLabel="Tap a profile picture, banner or server icon to open it full size, then tap Save. In your own profile editor, tap the pencil, then Save to phone. Long-press a server profile picture to see the main one."
 							icon={rowIcon('ImageIcon', 'ic_image')}
 						/>
 					</TableRowGroup>

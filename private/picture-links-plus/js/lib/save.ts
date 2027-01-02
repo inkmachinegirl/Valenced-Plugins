@@ -22,6 +22,8 @@ interface MediaManager {
 /** For the settings page. */
 export const status = {
 	'Save button': 'waiting for the first picture',
+	'Avatar menu': 'not opened yet',
+	'Banner menu': 'not opened yet',
 	'Last save': 'nothing yet',
 }
 

@@ -2,13 +2,13 @@
 	"format": 1,
 	"id": "dev.ketsuyumi.picture-links-plus",
 	"name": "Picture Links+",
-	"description": "Tap profile pictures, banners and server icons to view them full size, with a Save button right on the picture. Fork of bleelblep's Picture Links (GPL-3.0).",
+	"description": "Tap profile pictures, banners and server icons to view them full size, with a Save button right on the picture, and save your own from the profile editor. Fork of bleelblep's Picture Links (GPL-3.0).",
 	"author": "bleelblep",
 	"contributors": [
 		"Satou (https://github.com/inkmachinegirl \"GitHub\")"
 	],
 	"icon": "ImageIcon",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"

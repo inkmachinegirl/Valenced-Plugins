@@ -4,6 +4,7 @@
  * by Rico040 (CC0-1.0). See ../NOTICE.md.
  *
  * - patches/saveButton.tsx: the Save button on an open picture
+ * - patches/editMenus.tsx: "Save to phone" in your own profile editor's Avatar and Banner menus
  * - patches/viewerOptions.ts: Discord's own avatar viewer, at full size with save and share on
  * - patches/avatar.ts: long-press a server avatar for the main one
  * - patches/banner.tsx: tap a banner to view it (long-press for animated banners); a server banner
@@ -16,6 +17,7 @@ import { reportError, setReporter } from './lib/report'
 import { setStorage } from './lib/settings'
 import patchAvatar from './patches/avatar'
 import patchBanner from './patches/banner'
+import patchEditMenus from './patches/editMenus'
 import patchGuild from './patches/guild'
 import patchSaveButton from './patches/saveButton'
 import patchViewerOptions from './patches/viewerOptions'
@@ -32,6 +34,7 @@ export default plugin({
 
 		for (const [name, install] of [
 			['save button', patchSaveButton],
+			['edit menus', patchEditMenus],
 			['viewer options', patchViewerOptions],
 			['avatar', patchAvatar],
 			['banner', patchBanner],

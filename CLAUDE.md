@@ -22,7 +22,7 @@ Private plugins (folder → name):
 |---|---|---|
 | `blocked-toggle` | Chat Filters | Eye button on the member list top bar: show blocked/ignored, hide embeds, hide voice messages, hide never-talked (needs Never Talked); voice badge |
 | `repo-autoupdate` | Satou's Plugins Auto Update | Updates/installs plugins from this repo only (`inkmachinegirl.github.io/Valenced-Plugins`) |
-| `picture-links-plus` | Picture Links+ | Fork of bleelblep's Picture Links (GPL-3.0, bleelblep/bleel-bazinga-repo): a Save button of its own on opened profile pictures, banners and server icons (`js/patches/saveButton.tsx` wraps MediaModalOverlayHeader and goes by the picture's URL), browser as fallback (`js/lib/save.ts`); modal viewer when no sheet is open; status in settings |
+| `picture-links-plus` | Picture Links+ | Fork of bleelblep's Picture Links (GPL-3.0, bleelblep/bleel-bazinga-repo): a Save button of its own on opened profile pictures, banners and server icons (`js/patches/saveButton.tsx` wraps MediaModalOverlayHeader and goes by the picture's URL), browser as fallback (`js/lib/save.ts`); "Save to phone" in the editor's Avatar and Banner menus (`js/patches/editMenus.tsx`); modal viewer when no sheet is open; status in settings |
 | `pronouns` | Pronouns+ | Faster fork of bleelblep's Pronouns (GPL-3.0) |
 | `last-online-plus` | Last Online Tracker+ | Fork of k1ng_op's Last Online Tracker (GPL-3.0) |
 | `favorite-anything-plus` | Favorite Anything+ | Fork of TheUnrealZaka's Favorite Anything (MIT) |
