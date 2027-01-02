@@ -1,0 +1,20 @@
+{
+	"format": 1,
+	"id": "dev.ketsuyumi.freeze-watchdog",
+	"name": "Freeze Watchdog",
+	"description": "Records when Discord freezes, for how long and what it was doing just before (time in the background is not counted), keeps the log across restarts, and gives you a one-tap Reload with an optional auto-reload after a long freeze.",
+	"author": "Satou (https://github.com/inkmachinegirl \"GitHub\")",
+	"icon": "ClockIcon",
+	"version": "0.2.1",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}
