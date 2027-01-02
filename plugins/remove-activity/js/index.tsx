@@ -3,17 +3,16 @@ import { Stores } from '@valenced/discord/flux'
 import { lookupModuleWithImportedPath } from '@valenced/discord/utils/modules/finders'
 import { onModuleFinishedImporting } from '@valenced/discord/utils/modules/metro/subscriptions'
 import { Clipboard } from '@valenced/externals/react-native-clipboard'
-import { lookupModule } from '@valenced/modules/finders'
-import { withProps } from '@valenced/modules/finders/filters'
 import { useEffect, useState } from 'react'
 import { ScrollView } from 'react-native'
+import { clearEntry, type Entry, errorText, fetchEntries } from './outbox'
 
 /**
  * Remove Activity: your profile's Recent activity, with PC's "Clear Game History" (and Watch /
  * Listening / Activity History) on each entry.
  *
- * The same requests Discord's web client makes (module 839785 there):
- *   GET    /content-inventory/users/@me/outbox                 your entries (body.entries)
+ * The same requests Discord's app makes (see outbox.ts):
+ *   GET    /content-inventory/users/{your id}/outbox           your entries (body.entries)
  *   DELETE /content-inventory/users/@me/outbox/entries/id/{id}/history   clear one
  * sent through Discord's own HTTP module (logged in as you). Entry types (ContentInventoryEntryType):
  * 1 played game, 2 watched media, 3 top game, 4 top artist, 5 listened session.
@@ -27,37 +26,6 @@ const WATCHED_MEDIA = 2
 const TOP_GAME = 3
 const TOP_ARTIST = 4
 const LISTENED_SESSION = 5
-
-interface Entry {
-	id: string
-	content_type?: number
-	extra?: any
-	started_at?: string
-	ended_at?: string
-	updated_at?: string
-}
-
-function http(): any {
-	const [mod] = lookupModule(withProps<any>('getAPIBaseURL', 'get', 'put', 'del'))
-	return mod
-}
-
-async function fetchEntries(): Promise<Entry[]> {
-	const h = http()
-	if (!h) throw new Error("Couldn't find Discord's connection")
-	const res = await h.get({ url: '/content-inventory/users/@me/outbox' })
-	return (res?.body?.entries ?? []) as Entry[]
-}
-
-async function clearEntry(id: string) {
-	const h = http()
-	if (!h) throw new Error("Couldn't find Discord's connection")
-	await h.del({ url: `/content-inventory/users/@me/outbox/entries/id/${id}/history`, oldFormErrors: true })
-}
-
-function errorText(e: any) {
-	return e?.body?.message ?? e?.message ?? String(e)
-}
 
 /** "Clear Game History" and friends, as on PC. */
 function clearLabel(type?: number) {
@@ -133,7 +101,13 @@ function SettingsPage() {
 	const load = () => {
 		setError(null)
 		setEntries(null)
-		fetchEntries().then(setEntries, e => setError(errorText(e)))
+		fetchEntries().then(
+			r => {
+				setEntries(r.entries)
+				setError(r.note ?? null)
+			},
+			e => setError(errorText(e)),
+		)
 	}
 	useEffect(load, [])
 	useEffect(() => {
@@ -184,7 +158,7 @@ function SettingsPage() {
 					) : null}
 				</Stack>
 				{error ? (
-					<Text variant="text-sm/medium" color="text-danger">
+					<Text variant="text-sm/medium" color="text-feedback-critical">
 						{error}
 					</Text>
 				) : null}
