@@ -1,0 +1,23 @@
+{
+	"format": 1,
+	"id": "dev.ketsuyumi.translator-plus",
+	"name": "Translator+",
+	"description": "Translates messages in chat, showing only the translation: no \"Polish ➜ English\" line, and pictures, GIFs and link previews are left alone. Fork of hieuxyz's Translator (GPL-3.0).",
+	"author": "hieuxyz <994819569795485747> (https://github.com/hieuxyz00 \"GitHub\")",
+	"contributors": [
+		"Satou (https://github.com/inkmachinegirl \"GitHub\")"
+	],
+	"icon": "TranslateIcon",
+	"version": "1.0.0",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}

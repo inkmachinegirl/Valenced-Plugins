@@ -43,6 +43,7 @@ Private plugins (folder → name):
 | `search-delete` | Search & Delete | Bulk-delete your own messages in the open server that contain a word/phrase, no jumping to each. Guild message search (`/guilds/{id}/messages/search`, client-side substring filter so tokenised search can't false-positive) → preview count → confirm → `MessageActionCreators.deleteMessage` one by one at 3–5s gaps (reuses multi-select's delete engine), self-only by default (or Manage Messages). Private: destructive bulk tool, never publish |
 | `skip-confirmations` | Skip Confirmations | |
 | `staff-tags` | Staff Tags+ | |
+| `translator-plus` | Translator+ | Fork of hieuxyz's Translator (GPL-3.0, hieuxyz00/valenced-plugins): shows only the translation (no "Polish ➜ English" line); arriving messages get only their words translated, never embeds (raw ones without `srcIsAnimated` break the chat row); skips GIFs, links, emoji and text already in the target language; language picker built in, no `hieuxyz.lib` |
 
 Private plugins with a native half (`dist.android` in the manifest: `chatlock-plus`, `ghost-log`,
 `media-controls`, `now-playing-status`) ship a prebuilt `plugin.jar` next to the manifest; the pack script refuses to pack
